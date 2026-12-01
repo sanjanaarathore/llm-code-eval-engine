@@ -1,0 +1,28 @@
+package com.evalengine.controller;
+
+import com.evalengine.dto.PreferenceReviewResponse;
+import com.evalengine.dto.SubmitReviewRequest;
+import com.evalengine.service.eval.ReviewService;
+import jakarta.validation.Valid;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.web.bind.annotation.RestController;
+
+@RestController
+public class ReviewController {
+
+    private final ReviewService reviews;
+
+    public ReviewController(ReviewService reviews) {
+        this.reviews = reviews;
+    }
+
+    @PostMapping("/api/evals/{id}/review")
+    @ResponseStatus(HttpStatus.CREATED)
+    public PreferenceReviewResponse submit(@PathVariable long id, @Valid @RequestBody SubmitReviewRequest request) {
+        return reviews.submit(id, request);
+    }
+}
