@@ -1,0 +1,10 @@
+# Maven and Java build output
+target/
+*.class
+
+# IntelliJ IDEA
+.idea/
+*.iml
+
+# Workspace-local tools and downloads
+/work/
