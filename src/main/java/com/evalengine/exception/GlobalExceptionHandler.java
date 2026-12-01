@@ -21,11 +21,13 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 
+/** Formats request and application failures as structured JSON responses. */
 @RestControllerAdvice
 public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 
     private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
 
+    /** Reports validation failures grouped by request field. */
     @Override
     protected ResponseEntity<Object> handleMethodArgumentNotValid(MethodArgumentNotValidException exception,
                                                                   HttpHeaders headers, HttpStatusCode status,
@@ -39,6 +41,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
                 .body(error(status, "Request validation failed.", fields));
     }
 
+    /** Converts framework errors to the API error format. */
     @Override
     protected ResponseEntity<Object> createResponseEntity(Object body, HttpHeaders headers,
                                                            HttpStatusCode status, WebRequest request) {
@@ -50,6 +53,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
                 .body(error(status, message, Map.of()));
     }
 
+    /** Logs an unexpected exception and returns a generic server error. */
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ApiErrorResponse> handleUnexpected(Exception exception) {
         log.error("Unhandled API exception", exception);

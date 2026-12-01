@@ -19,6 +19,7 @@ import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 import javax.lang.model.SourceVersion;
 import java.util.List;
 
+/** Exposes evaluation creation and retrieval as JSON resources. */
 @RestController
 @RequestMapping("/api/evals")
 public class EvalTaskController {
@@ -26,11 +27,13 @@ public class EvalTaskController {
     private final EvalOrchestrationService orchestration;
     private final EvalTaskQueryService queries;
 
+    /** Creates the controller with evaluation and query services. */
     public EvalTaskController(EvalOrchestrationService orchestration, EvalTaskQueryService queries) {
         this.orchestration = orchestration;
         this.queries = queries;
     }
 
+    /** Runs both variants and returns the created evaluation with its resource location. */
     @PostMapping
     public ResponseEntity<EvalTaskResponse> create(@Valid @RequestBody CreateEvalRequest request) {
         if (SourceVersion.isKeyword(request.className(), SourceVersion.RELEASE_21)) {
@@ -42,11 +45,13 @@ public class EvalTaskController {
         return ResponseEntity.created(location).body(EvalTaskResponse.from(task, null));
     }
 
+    /** Returns an evaluation, including both variants and any submitted review. */
     @GetMapping("/{id}")
     public EvalTaskResponse get(@PathVariable long id) {
         return queries.get(id);
     }
 
+    /** Lists evaluation summaries with their variants and any reviews. */
     @GetMapping
     public List<EvalTaskResponse> list() {
         return queries.list();

@@ -4,12 +4,14 @@ import org.springframework.stereotype.Service;
 
 import java.util.regex.Pattern;
 
+/** Extracts Java source from plain or Markdown-formatted model output. */
 @Service
 public class CodeExtractor {
 
     private static final Pattern FENCED_BLOCK = Pattern.compile(
             "(?im)^[\\t ]*```[\\t ]*(java)?[\\t ]*\\R([\\s\\S]*?)^[\\t ]*```[\\t ]*$");
 
+    /** Returns the first Java fence, the first unlabeled fence, or the trimmed input in that order. */
     public String extract(String rawOutput) {
         var matcher = FENCED_BLOCK.matcher(rawOutput);
         String firstUnlabeledBlock = null;

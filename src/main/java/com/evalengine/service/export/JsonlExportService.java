@@ -14,6 +14,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.function.Function;
 
+/** Serializes decisive human reviews as UTF-8-compatible JSON Lines datasets. */
 @Service
 @Transactional(readOnly = true)
 public class JsonlExportService {
@@ -21,15 +22,18 @@ public class JsonlExportService {
     private final PreferenceReviewRepository reviews;
     private final ObjectWriter writer;
 
+    /** Creates the exporter with a review repository and a compact JSON writer. */
     public JsonlExportService(PreferenceReviewRepository reviews, ObjectMapper mapper) {
         this.reviews = reviews;
         this.writer = mapper.writer().without(SerializationFeature.INDENT_OUTPUT);
     }
 
+    /** Returns preference pairs with both Java variants and the review rubric. */
     public String exportDpo() {
         return export(Function.identity());
     }
 
+    /** Returns prompts paired with their preferred Java completion. */
     public String exportSft() {
         return export(record -> new SftDatasetRecord(record.prompt(), record.chosen()));
     }

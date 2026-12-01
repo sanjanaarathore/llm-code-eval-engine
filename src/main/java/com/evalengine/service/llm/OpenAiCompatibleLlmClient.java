@@ -9,6 +9,7 @@ import org.springframework.web.client.RestClient;
 import java.net.URI;
 import java.util.List;
 
+/** Generates Java source through an OpenAI-compatible Chat Completions endpoint. */
 @Service
 @ConditionalOnProperty(prefix = "eval.llm", name = "mode", havingValue = "live")
 public class OpenAiCompatibleLlmClient implements LlmClient {
@@ -16,6 +17,7 @@ public class OpenAiCompatibleLlmClient implements LlmClient {
     private final RestClient client;
     private final URI endpoint;
 
+    /** Creates an authenticated client for the configured completions endpoint. */
     public OpenAiCompatibleLlmClient(RestClient.Builder builder,
                                      @Value("${eval.llm.api-url}") URI endpoint,
                                      @Value("${eval.llm.api-key}") String apiKey) {
@@ -27,6 +29,7 @@ public class OpenAiCompatibleLlmClient implements LlmClient {
                 .build();
     }
 
+    /** Submits the coding prompt and returns the first completion's text. */
     @Override
     public String generateCode(String prompt, String className, String modelName, double temperature) {
         var instructions = """

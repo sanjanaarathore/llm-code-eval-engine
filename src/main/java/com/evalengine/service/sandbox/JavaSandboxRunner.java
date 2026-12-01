@@ -16,6 +16,10 @@ import java.nio.file.attribute.BasicFileAttributes;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
 
+/**
+ * Compiles and runs standalone Java programs in temporary workspaces.
+ * Child processes inherit OS permissions from the account running the service.
+ */
 @Service
 public class JavaSandboxRunner {
 
@@ -23,6 +27,10 @@ public class JavaSandboxRunner {
     private static final long TIMEOUT_SECONDS = 5;
     private static final int MAX_CAPTURE_BYTES = 64 * 1024;
 
+    /**
+     * Compiles and runs the named Java class with a five-second timeout per process.
+     * Reports compiler diagnostics, execution output, or a timeout as applicable.
+     */
     public ExecutionResult run(String sourceCode, String className) {
         if (className == null || !SourceVersion.isIdentifier(className)
                 || SourceVersion.isKeyword(className, SourceVersion.RELEASE_21)) {

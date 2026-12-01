@@ -19,6 +19,7 @@ import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executors;
 
+/** Coordinates concurrent A/B generation and evaluation and persists the results. */
 @Service
 public class EvalOrchestrationService {
 
@@ -31,6 +32,7 @@ public class EvalOrchestrationService {
     private final String modelA;
     private final String modelB;
 
+    /** Creates the orchestrator with generation, execution, and persistence dependencies. */
     public EvalOrchestrationService(LlmClient llmClient, CodeExtractor codeExtractor, JavaSandboxRunner sandboxRunner,
                                     EvalTaskRepository tasks, ModelResponseRepository responses,
                                     PlatformTransactionManager transactionManager,
@@ -47,6 +49,10 @@ public class EvalOrchestrationService {
         this.modelB = modelB;
     }
 
+    /**
+     * Persists a pending task, evaluates the variants, and commits both results with the completed task.
+     * A generation failure leaves the task pending.
+     */
     public EvalTask evaluate(String prompt, String className) {
         if (prompt == null || prompt.isBlank()) {
             throw new IllegalArgumentException("A coding prompt is required.");
