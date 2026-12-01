@@ -72,4 +72,9 @@ public class EvalTask {
     public List<ModelResponse> getModelResponses() {
         return Collections.unmodifiableList(modelResponses);
     }
+
+    public void addModelResponse(ModelResponse response) {
+        response.setEvalTask(this);
+        modelResponses.add(response);
+    }
 }

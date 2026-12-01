@@ -1,4 +1,8 @@
 spring:
+  http:
+    client:
+      connect-timeout: 10s
+      read-timeout: 60s
   datasource:
     url: jdbc:h2:mem:evalengine;DB_CLOSE_DELAY=-1
     username: sa
@@ -18,3 +22,11 @@ spring:
 logging:
   level:
     org.hibernate.SQL: DEBUG
+
+eval:
+  llm:
+    mode: ${EVAL_LLM_MODE:mock}
+    api-url: "${EVAL_LLM_API_URL:https://api.openai.com/v1/chat/completions}"
+    api-key: "${EVAL_LLM_API_KEY:}"
+    model-a: "${EVAL_LLM_MODEL_A:gpt-4o-mini}"
+    model-b: "${EVAL_LLM_MODEL_B:gpt-4o-mini}"
