@@ -30,7 +30,7 @@ jobs:
           path: target/site/jacoco/
 
   postgres-migrations:
-    name: PostgreSQL 16 Flyway Validation
+    name: PostgreSQL 16 Flyway V1-V4 Validation
     runs-on: ubuntu-latest
     services:
       postgres:
@@ -53,7 +53,7 @@ jobs:
           distribution: temurin
           java-version: "21"
           cache: maven
-      - name: Validate Flyway migrations & Hibernate schema against PostgreSQL 16
+      - name: Validate Flyway V1-V4 migrations & Hibernate schema against PostgreSQL 16
         run: >-
           mvn --batch-mode --no-transfer-progress test -Dtest=EvalEngineApplicationTest
           -Dspring.datasource.url=jdbc:postgresql://localhost:5432/evalengine_ci
@@ -78,8 +78,19 @@ jobs:
       - name: Verify sandbox worker
         run: mvn --batch-mode --no-transfer-progress verify
 
+  secondary-workers:
+    name: Multi-language Worker Syntax Check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Validate Python & C++ worker scripts
+        run: python -m py_compile workers/python/runner.py workers/cpp/runner.py
+
   frontend:
-    name: Frontend Lint, Typecheck, Test & Build
+    name: Frontend Lint, Typecheck, Test & Builds
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -96,6 +107,11 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
+      - name: Verify static GitHub Pages preview build
+        env:
+          VITE_STATIC_DEMO: "true"
+          VITE_BASE_PATH: "/llm-code-eval-engine/"
+        run: npm run build
 
   docker:
     name: Docker Build Verification
@@ -103,11 +119,17 @@ jobs:
     needs: [backend, sandbox-worker, frontend]
     steps:
       - uses: actions/checkout@v4
-      - name: Validate docker-compose config
-        run: docker compose config --quiet
+      - name: Validate docker-compose configs
+        run: |
+          docker compose config --quiet
+          docker compose --profile compose-ollama config --quiet
       - name: Build backend image
         run: docker build -t evalengine-backend:ci .
       - name: Build sandbox-worker image
         run: docker build -t evalengine-sandbox-worker:ci ./sandbox-worker
       - name: Build frontend image
         run: docker build -t evalengine-frontend:ci ./frontend
+      - name: Build Python & C++ worker images
+        run: |
+          docker build -t evalengine-worker-python:ci ./workers/python
+          docker build -t evalengine-worker-cpp:ci ./workers/cpp
