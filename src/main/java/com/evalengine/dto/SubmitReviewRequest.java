@@ -8,7 +8,7 @@ import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
 public record SubmitReviewRequest(
-        @NotBlank @Pattern(regexp = "A|B|TIE", message = "must be A, B, or TIE")
+        @NotBlank @Pattern(regexp = "A|B|TIE|ABSTAIN", message = "must be A, B, TIE, or ABSTAIN")
         String preferredVariant,
         @Min(1) @Max(5)
         int readabilityScore,
@@ -19,9 +19,17 @@ public record SubmitReviewRequest(
         @NotNull @Min(1) @Max(5)
         Integer maintainabilityScore,
         @NotBlank @Size(max = 4000, message = "must not exceed 4000 characters")
-        String rationale
+        String rationale,
+        Boolean presentedBlind,
+        String scoresAJson,
+        String scoresBJson
 ) {
     public SubmitReviewRequest(String preferredVariant, int readabilityScore, int efficiencyScore, String rationale) {
-        this(preferredVariant, readabilityScore, efficiencyScore, readabilityScore, efficiencyScore, rationale);
+        this(preferredVariant, readabilityScore, efficiencyScore, readabilityScore, efficiencyScore, rationale, false, null, null);
+    }
+
+    public SubmitReviewRequest(String preferredVariant, int readabilityScore, int efficiencyScore,
+                               Integer correctnessScore, Integer maintainabilityScore, String rationale) {
+        this(preferredVariant, readabilityScore, efficiencyScore, correctnessScore, maintainabilityScore, rationale, false, null, null);
     }
 }

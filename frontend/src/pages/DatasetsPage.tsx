@@ -17,6 +17,7 @@ export function DatasetsPage() {
   const toast = useToast();
 
   const [format, setFormat] = useState<DatasetFormat>('dpo');
+  const [tier, setTier] = useState<'strict' | 'research'>('research');
   const [mode, setMode] = useState('all');
   const [model, setModel] = useState('');
   const [excludeFailedPreferred, setExcludeFailedPreferred] = useState(false);
@@ -25,6 +26,7 @@ export function DatasetsPage() {
 
   const filterParams = {
     format,
+    tier,
     mode: mode === 'all' ? undefined : mode,
     model: model.trim() || undefined,
     excludeFailedPreferred,
@@ -118,7 +120,14 @@ export function DatasetsPage() {
             ))}
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-1">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 pt-1">
+            <div className="space-y-1">
+              <Label htmlFor="export-tier">Quality Tier</Label>
+              <Select id="export-tier" value={tier} onChange={(e) => setTier(e.target.value as 'strict' | 'research')}>
+                <option value="research">Research (labeled)</option>
+                <option value="strict">Strict Training (verified only)</option>
+              </Select>
+            </div>
             <div className="space-y-1">
               <Label htmlFor="export-mode">Source Mode</Label>
               <Select id="export-mode" value={mode} onChange={(e) => setMode(e.target.value)}>
@@ -228,7 +237,7 @@ export function DatasetsPage() {
                   <dd className="font-semibold text-textPrimary">{preview.validation.totalRecords}</dd>
                 </div>
                 <div className="flex justify-between pt-2">
-                  <dt className="text-textMuted">Excluded Ties</dt>
+                  <dt className="text-textMuted">Excluded Ties / Abstentions</dt>
                   <dd className="font-semibold text-textPrimary">{preview.validation.excludedTies}</dd>
                 </div>
                 <div className="flex justify-between pt-2">
@@ -237,6 +246,32 @@ export function DatasetsPage() {
                     {preview.validation.excludedIncomplete}
                   </dd>
                 </div>
+                {(preview.validation.excludedDuplicates ?? 0) > 0 && (
+                  <div className="flex justify-between pt-2">
+                    <dt className="text-textMuted">Excluded Duplicates</dt>
+                    <dd className="font-semibold text-textPrimary">{preview.validation.excludedDuplicates}</dd>
+                  </div>
+                )}
+                {(preview.validation.excludedDemo ?? 0) > 0 && (
+                  <div className="flex justify-between pt-2">
+                    <dt className="text-textMuted">Excluded Demo (strict)</dt>
+                    <dd className="font-semibold text-textPrimary">{preview.validation.excludedDemo}</dd>
+                  </div>
+                )}
+                {(preview.validation.excludedUnverified ?? 0) > 0 && (
+                  <div className="flex justify-between pt-2">
+                    <dt className="text-textMuted">Excluded Unverified (strict)</dt>
+                    <dd className="font-semibold text-textPrimary">{preview.validation.excludedUnverified}</dd>
+                  </div>
+                )}
+                {preview.validation.manifestSha256 && (
+                  <div className="pt-2 space-y-1">
+                    <dt className="text-textMuted">Manifest SHA-256</dt>
+                    <dd className="font-mono text-[10px] text-textSecondary break-all">
+                      {preview.validation.manifestSha256}
+                    </dd>
+                  </div>
+                )}
                 <div className="flex justify-between pt-2">
                   <dt className="text-textMuted">Failed Preferred Solutions</dt>
                   <dd

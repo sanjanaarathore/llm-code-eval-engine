@@ -171,7 +171,7 @@ public class EvalTaskQueryService {
         rows.forEach(this::initializeLazyCollections);
         var ids = rows.stream().map(EvalTask::getId).toList();
         Map<Long, PreferenceReview> reviewsByTask = reviews.findAllByEvalTaskIdIn(ids).stream()
-                .collect(Collectors.toMap(r -> r.getEvalTask().getId(), Function.identity()));
+                .collect(Collectors.toMap(r -> r.getEvalTask().getId(), Function.identity(), (first, ignored) -> first));
         return rows.stream()
                 .map(task -> EvalTaskResponse.from(task, reviewsByTask.get(task.getId())))
                 .toList();

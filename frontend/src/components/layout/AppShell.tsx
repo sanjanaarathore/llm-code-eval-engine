@@ -19,6 +19,7 @@ import {
   X,
 } from 'lucide-react';
 import { api, IS_STATIC_DEMO } from '@/lib/api';
+import { resetStaticPreviewState } from '@/lib/staticDemoApi';
 import { useAuth } from '@/context/AuthContext';
 import { useTheme } from '@/lib/theme';
 import { cn } from '@/lib/utils';
@@ -74,9 +75,9 @@ export function AppShell() {
           {(!collapsed || isMobile) && (
             <div className="min-w-0">
               <p className="truncate text-sm font-semibold tracking-tight text-textPrimary">
-                CodeEval
+                CodeBench AI
               </p>
-              <p className="truncate text-[10px] text-textMuted">LLM Evaluation Engine</p>
+              <p className="truncate text-[10px] text-textMuted">LLM Code Eval Engine</p>
             </div>
           )}
         </NavLink>
@@ -220,17 +221,29 @@ export function AppShell() {
         {IS_STATIC_DEMO && (
           <div className="border-b border-amber-500/30 bg-amber-500/10 px-4 sm:px-6 py-2 text-xs text-amber-800 dark:text-amber-200 flex flex-wrap items-center justify-between gap-2">
             <span>
-              <strong>Static GitHub Pages Demo:</strong> Data is stored in browser{' '}
-              <code className="font-mono">localStorage</code> and Java code is not compiled or executed remotely.
+              <strong>Static Browser Preview:</strong> Stored in browser{' '}
+              <code className="font-mono">localStorage</code> only — Java code is <strong>not compiled or executed</strong> in the browser.
             </span>
-            <a
-              href="https://github.com/sanjanaarathore/llm-code-eval-engine#quick-start-docker-compose"
-              target="_blank"
-              rel="noreferrer"
-              className="font-medium underline hover:opacity-80 whitespace-nowrap"
-            >
-              Run full stack with Docker →
-            </a>
+            <div className="flex items-center gap-3 shrink-0">
+              <button
+                type="button"
+                onClick={() => {
+                  resetStaticPreviewState();
+                  window.location.reload();
+                }}
+                className="font-medium underline hover:opacity-80 whitespace-nowrap"
+              >
+                Reset preview data
+              </button>
+              <a
+                href="https://github.com/sanjanaarathore/llm-code-eval-engine#quick-start-local-ai-qwen25-coder3b"
+                target="_blank"
+                rel="noreferrer"
+                className="font-medium underline hover:opacity-80 whitespace-nowrap"
+              >
+                Run local Qwen 3B →
+              </a>
+            </div>
           </div>
         )}
 

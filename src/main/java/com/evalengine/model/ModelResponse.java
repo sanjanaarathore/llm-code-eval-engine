@@ -93,6 +93,57 @@ public class ModelResponse {
     @Column(name = "demo_mode", nullable = false)
     private boolean demoMode = true;
 
+    @Column(name = "provider_id", length = 48)
+    private String providerId;
+
+    @Column(name = "returned_model", length = 160)
+    private String returnedModel;
+
+    @Column(name = "model_digest", length = 128)
+    private String modelDigest;
+
+    @Column(name = "strategy_label", length = 32)
+    private String strategyLabel;
+
+    @Column(name = "prompt_template_version", length = 64)
+    private String promptTemplateVersion;
+
+    @Column(name = "request_id", length = 128)
+    private String requestId;
+
+    @Column(name = "finish_reason", length = 64)
+    private String finishReason;
+
+    @Column(name = "raw_response", columnDefinition = "TEXT")
+    private String rawResponse;
+
+    @Column(name = "normalized_code_hash", length = 64)
+    private String normalizedCodeHash;
+
+    @Column(name = "is_duplicate", nullable = false)
+    private boolean duplicate;
+
+    @Column(name = "candidate_status", nullable = false, length = 32)
+    private String candidateStatus = "COMPLETED";
+
+    @Column(name = "execution_state", nullable = false, length = 24)
+    private String executionState = "EXECUTED";
+
+    @Column(name = "attempt_number", nullable = false)
+    private int attemptNumber = 1;
+
+    @Column(name = "repair_attempt", nullable = false)
+    private int repairAttempt;
+
+    @Column(name = "measured_memory_bytes")
+    private Long measuredMemoryBytes;
+
+    @Column(name = "memory_measurement_method", length = 64)
+    private String memoryMeasurementMethod;
+
+    @Column(name = "cold_start")
+    private Boolean coldStart;
+
     @OneToMany(mappedBy = "modelResponse", cascade = CascadeType.ALL, orphanRemoval = true)
     @OrderBy("ordinalIndex ASC")
     private List<TestCaseResult> testResults = new ArrayList<>();
@@ -138,6 +189,40 @@ public class ModelResponse {
     public void setTotalTestCount(int totalTestCount) { this.totalTestCount = totalTestCount; }
     public boolean isDemoMode() { return demoMode; }
     public void setDemoMode(boolean demoMode) { this.demoMode = demoMode; }
+    public String getProviderId() { return providerId; }
+    public void setProviderId(String providerId) { this.providerId = providerId; }
+    public String getReturnedModel() { return returnedModel; }
+    public void setReturnedModel(String returnedModel) { this.returnedModel = returnedModel; }
+    public String getModelDigest() { return modelDigest; }
+    public void setModelDigest(String modelDigest) { this.modelDigest = modelDigest; }
+    public String getStrategyLabel() { return strategyLabel; }
+    public void setStrategyLabel(String strategyLabel) { this.strategyLabel = strategyLabel; }
+    public String getPromptTemplateVersion() { return promptTemplateVersion; }
+    public void setPromptTemplateVersion(String promptTemplateVersion) { this.promptTemplateVersion = promptTemplateVersion; }
+    public String getRequestId() { return requestId; }
+    public void setRequestId(String requestId) { this.requestId = requestId; }
+    public String getFinishReason() { return finishReason; }
+    public void setFinishReason(String finishReason) { this.finishReason = finishReason; }
+    public String getRawResponse() { return rawResponse; }
+    public void setRawResponse(String rawResponse) { this.rawResponse = rawResponse; }
+    public String getNormalizedCodeHash() { return normalizedCodeHash; }
+    public void setNormalizedCodeHash(String normalizedCodeHash) { this.normalizedCodeHash = normalizedCodeHash; }
+    public boolean isDuplicate() { return duplicate; }
+    public void setDuplicate(boolean duplicate) { this.duplicate = duplicate; }
+    public String getCandidateStatus() { return candidateStatus; }
+    public void setCandidateStatus(String candidateStatus) { this.candidateStatus = candidateStatus; }
+    public String getExecutionState() { return executionState; }
+    public void setExecutionState(String executionState) { this.executionState = executionState; }
+    public int getAttemptNumber() { return attemptNumber; }
+    public void setAttemptNumber(int attemptNumber) { this.attemptNumber = attemptNumber; }
+    public int getRepairAttempt() { return repairAttempt; }
+    public void setRepairAttempt(int repairAttempt) { this.repairAttempt = repairAttempt; }
+    public Long getMeasuredMemoryBytes() { return measuredMemoryBytes; }
+    public void setMeasuredMemoryBytes(Long measuredMemoryBytes) { this.measuredMemoryBytes = measuredMemoryBytes; }
+    public String getMemoryMeasurementMethod() { return memoryMeasurementMethod; }
+    public void setMemoryMeasurementMethod(String memoryMeasurementMethod) { this.memoryMeasurementMethod = memoryMeasurementMethod; }
+    public Boolean getColdStart() { return coldStart; }
+    public void setColdStart(Boolean coldStart) { this.coldStart = coldStart; }
 
     public List<TestCaseResult> getTestResults() {
         return Collections.unmodifiableList(testResults);

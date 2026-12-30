@@ -2,7 +2,22 @@
 
 All numbers below are recorded directly from actual test runs executed on **2026-12-30**.
 
-## Summary Matrix
+## CodeBench AI Upgrade — Fresh Verification (2026-12-30, `feat/qwen-evaluation-platform`)
+
+| Suite | Result | Details |
+|---|---|---|
+| **Backend `mvn verify` (JDK 21 Docker)** | **48 passed, 0 failed, 0 skipped** | Adds `CodeBenchRegressionTest` (11 tests) + `PARTIAL` candidate preservation test. JaCoCo generated across `128` classes. |
+| **PostgreSQL 16.16 Flyway V1–V4** | **1 passed, 0 failed** | `EvalEngineApplicationTest` applied V1→V2→V3→V4 (`0.251s`) and passed Hibernate `ddl-auto: validate` against fresh `postgres:16-alpine`. |
+| **`sandbox-worker` `mvn verify`** | **5 passed, 0 failed, 0 skipped** | Fresh build & verification. |
+| **Secondary workers (`workers/python`, `workers/cpp`)** | **Syntax OK** | Validated with `python -m py_compile`. Docker image builds deferred after pulling `qwen2.5-coder:3b`; included in CI. |
+| **Frontend `eslint` / `tsc` / Vitest** | **0 errors, 0 warnings, 13/13 passed** | 4 test files including `StaticPreviewRegression.test.tsx` (3 tests) and stale catalog-ID clearing regression in `App.test.tsx`. |
+| **Frontend Production & Pages Builds** | **Both passed** | Normal `/` build + `VITE_STATIC_DEMO=true VITE_BASE_PATH=/llm-code-eval-engine/` build. |
+| **Real Local Qwen 3B Acceptance Test** | **Verified** | Ollama `0.40.26` (`qwen2.5-coder:3b`, digest `f72c60cabf62...`): Second Largest Distinct Integer `6/6` & `6/6` (blind redacted before vote), GCD `0/4 RUNTIME_ERROR` (`args[0]`) vs `4/4 PASSED`, deliberate wrong-oracle control `WRONG_ANSWER` both, test proposal `14.08s` (`source=AI_PROPOSAL`, `verified=false`), strict DPO SHA-256 manifest matched, backend restart persisted `users=2, tasks=3, responses=6, attempts=6, reviews=1`. |
+| **Playwright Visual & Functional Review** | **Passed** | Zero console errors (`[]`), zero failed network requests (`[]`), 9 fresh desktop + mobile (`390×844`) screenshots captured from live Ollama stack. |
+
+---
+
+## Prior Baseline Summary Matrix (`main` @ `2cce37d8`)
 
 | Suite | Tooling | Result | Details |
 |---|---|---|---|

@@ -31,3 +31,7 @@ Thumbs.db
 
 # Workspace-local tools and downloads
 /work/
+
+# Python bytecode
+__pycache__/
+*.pyc

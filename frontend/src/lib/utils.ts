@@ -41,6 +41,8 @@ export function getStatusLabel(status: EvalTaskStatus): string {
       return 'Executing';
     case 'EVALUATED':
       return 'Ready for Review';
+    case 'PARTIAL':
+      return 'Partial Completion';
     case 'REVIEWED':
       return 'Reviewed';
     case 'FAILED':
@@ -58,6 +60,10 @@ export function getCorrectnessLabel(status: CorrectnessStatus): string {
       return 'Wrong Answer';
     case 'UNVERIFIED':
       return 'Unverified';
+    case 'NOT_RUN':
+      return 'Not run in preview';
+    case 'EXTRACTION_FAILED':
+      return 'Extraction Failed';
     case 'COMPILATION_ERROR':
       return 'Compile Error';
     case 'RUNTIME_ERROR':

@@ -37,10 +37,20 @@ public final class DatasetDtos {
             int totalRecords,
             int excludedTies,
             int excludedIncomplete,
+            int excludedDuplicates,
+            int excludedDemo,
+            int excludedUnverified,
             int failedPreferredCount,
             int invalidJsonLines,
+            String manifestSha256,
+            String exportTier,
             List<String> warnings
     ) {
+        public DatasetValidationReport(boolean valid, int totalRecords, int excludedTies, int excludedIncomplete,
+                                       int failedPreferredCount, int invalidJsonLines, List<String> warnings) {
+            this(valid, totalRecords, excludedTies, excludedIncomplete, 0, 0, 0,
+                    failedPreferredCount, invalidJsonLines, null, "research", warnings);
+        }
     }
 
     public record DatasetPreviewResponse(
@@ -70,10 +80,21 @@ public final class DatasetDtos {
             String mode,
             String model,
             Instant from,
-            Instant to
+            Instant to,
+            String tier
     ) {
+        public ExportFilter(String format, boolean excludeFailedPreferred, boolean includeTies,
+                            String mode, String model, Instant from, Instant to) {
+            this(format, excludeFailedPreferred, includeTies, mode, model, from, to, "research");
+        }
+
+        public boolean isStrict() {
+            return "strict".equalsIgnoreCase(tier);
+        }
+
         public String summary() {
             var parts = new java.util.ArrayList<String>();
+            if (tier != null && !tier.isBlank()) parts.add("tier=" + tier);
             if (mode != null && !mode.isBlank()) parts.add("mode=" + mode);
             if (model != null && !model.isBlank()) parts.add("model=" + model);
             if (excludeFailedPreferred) parts.add("excludeFailedPreferred=true");

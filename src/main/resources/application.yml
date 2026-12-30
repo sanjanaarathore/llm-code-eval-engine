@@ -73,9 +73,12 @@ eval:
     model-a: "${EVAL_LLM_MODEL_A:demo-fast}"
     model-b: "${EVAL_LLM_MODEL_B:demo-readable}"
     available-models: "${EVAL_LLM_AVAILABLE_MODELS:demo-fast,demo-readable}"
-    max-retries: ${EVAL_LLM_MAX_RETRIES:2}
+    max-retries: ${EVAL_LLM_MAX_RETRIES:1}
     retry-base-delay-ms: ${EVAL_LLM_RETRY_BASE_DELAY_MS:300}
-    timeout-seconds: ${EVAL_LLM_TIMEOUT_SECONDS:45}
+    timeout-seconds: ${EVAL_LLM_TIMEOUT_SECONDS:180}
+    max-concurrency: ${EVAL_LLM_MAX_CONCURRENCY:1}
+    max-output-tokens: ${EVAL_LLM_MAX_OUTPUT_TOKENS:1536}
+    comparison-mode: ${EVAL_LLM_COMPARISON_MODE:strategy}
   sandbox:
     # worker | demo-only | disabled | local-unsafe (explicit test/dev opt-in ONLY)
     mode: ${EVAL_SANDBOX_MODE:disabled}

@@ -6,6 +6,7 @@ public enum EvalTaskStatus {
     COMPILING,
     EXECUTING,
     EVALUATED,
+    PARTIAL,
     REVIEWED,
     FAILED,
     CANCELLED;

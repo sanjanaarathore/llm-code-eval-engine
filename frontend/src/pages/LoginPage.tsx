@@ -57,16 +57,49 @@ export function LoginPage() {
             <Code2 className="h-6 w-6" />
           </div>
           <h1 className="text-xl font-semibold tracking-tight text-textPrimary">
-            LLM Code Eval Engine
+            CodeBench AI
           </h1>
           <p className="text-sm text-textMuted max-w-sm">
-            Sign in to compare Java solutions, record preference reviews, and export SFT/DPO datasets.
+            LLM Code Evaluation Engine — compare solutions, run isolated tests, complete blind reviews, and export SFT/DPO datasets.
           </p>
           {status && <ModeBadge mode={status.executionMode} />}
         </div>
 
         <Card>
           <CardContent className="pt-6 space-y-5">
+            {IS_STATIC_DEMO ? (
+              <div className="space-y-4">
+                <div className="rounded-md border border-amber-500/35 bg-amber-500/10 p-4 text-xs text-amber-800 dark:text-amber-200 space-y-2">
+                  <p className="font-semibold flex items-center gap-1.5 text-sm">
+                    <ShieldCheck className="h-4 w-4 text-amber-600 dark:text-amber-400 shrink-0" />
+                    Static Browser Preview
+                  </p>
+                  <p className="leading-relaxed">
+                    This GitHub Pages preview stores labeled sample records in browser{' '}
+                    <code className="font-mono">localStorage</code> only. No passwords are collected,
+                    no LLM calls run, and Java code is <strong>not executed in the browser</strong>.
+                  </p>
+                </div>
+                <Button
+                  type="button"
+                  className="w-full"
+                  disabled={submitting}
+                  onClick={() => {
+                    setSubmitting(true);
+                    void login('demo-visitor', 'static-demo')
+                      .then(() => navigate(from, { replace: true }))
+                      .finally(() => setSubmitting(false));
+                  }}
+                >
+                  {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
+                  Enter Static Preview
+                </Button>
+                <p className="text-center text-[11px] text-textMuted">
+                  Want real <code className="font-mono">qwen2.5-coder:3b</code> generation and isolated execution? Run{' '}
+                  <code className="font-mono">.\scripts\start-local-ai.ps1</code> locally.
+                </p>
+              </div>
+            ) : (
             <form onSubmit={handleSubmit} className="space-y-4" noValidate>
               {error && (
                 <div
@@ -122,34 +155,6 @@ export function LoginPage() {
                 Sign In
               </Button>
             </form>
-
-            {IS_STATIC_DEMO && (
-              <div className="rounded-md border border-amber-500/35 bg-amber-500/10 p-3.5 text-xs text-amber-800 dark:text-amber-200 space-y-2.5">
-                <p className="font-semibold flex items-center gap-1.5">
-                  <ShieldCheck className="h-4 w-4 text-amber-600 dark:text-amber-400 shrink-0" />
-                  Static GitHub Pages Frontend Demo
-                </p>
-                <p className="leading-relaxed">
-                  GitHub Pages hosts only the static UI with browser <code className="font-mono">localStorage</code>{' '}
-                  — no live Spring Boot backend, PostgreSQL, or Docker <code className="font-mono">sandbox-worker</code>{' '}
-                  runs here. Try the full UI with 10 deterministic Java problem pairs, reviews, analytics, and JSONL downloads.
-                </p>
-                <Button
-                  type="button"
-                  variant="secondary"
-                  size="sm"
-                  className="w-full"
-                  disabled={submitting}
-                  onClick={() => {
-                    setSubmitting(true);
-                    void login('demo-visitor', 'static-demo')
-                      .then(() => navigate(from, { replace: true }))
-                      .finally(() => setSubmitting(false));
-                  }}
-                >
-                  Launch Interactive Demo
-                </Button>
-              </div>
             )}
 
             {!IS_STATIC_DEMO && status?.demoSeedEnabled && (
@@ -165,12 +170,14 @@ export function LoginPage() {
               </div>
             )}
 
-            <p className="text-center text-xs text-textMuted">
-              Don&apos;t have an account?{' '}
-              <Link to="/register" className="font-medium text-accent hover:underline">
-                Create account
-              </Link>
-            </p>
+            {!IS_STATIC_DEMO && (
+              <p className="text-center text-xs text-textMuted">
+                Don&apos;t have an account?{' '}
+                <Link to="/register" className="font-medium text-accent hover:underline">
+                  Create account
+                </Link>
+              </p>
+            )}
           </CardContent>
         </Card>
       </div>

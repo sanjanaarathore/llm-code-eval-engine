@@ -42,17 +42,20 @@ flowchart LR
 - **CSRF & CORS:** `CookieCsrfTokenRepository.withHttpOnlyFalse()` with `X-XSRF-TOKEN` SPA header validation and explicit origin allowlist (`EVAL_CORS_ALLOWED_ORIGINS`).
 - **Rate Limiting:** Sliding-window per-client IP limits on login, registration, and evaluation creation (`RateLimitingFilter`).
 - **Input Validation:** Strict Bean Validation size/range limits, ASCII identifier + Java keyword/restricted-identifier validation (`JavaClassNameValidator`), and max 25 test cases per evaluation.
-- **LLM Endpoint Protection:** `OpenAiCompatibleLlmClient` requires HTTPS by default (`EVAL_LLM_ALLOW_INSECURE_HTTP=true` is needed only for local Ollama). API keys are never returned to the frontend or logged.
+- **LLM Endpoint Protection:** `OpenAiCompatibleLlmClient` requires HTTPS unconditionally for external hosts. Plain HTTP is allowed only in `ollama` mode for approved local hosts (`localhost`, `127.0.0.1`, `::1`, `host.docker.internal`, `ollama`). API keys are never returned to the frontend or logged.
 - **H2 Console:** Disabled outside the explicit `dev` Spring profile.
 - **HTTP Security Headers:** `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy`, `Permissions-Policy`, and Content Security Policy (via Nginx).
 - **Secrets Management:** `.env` is ignored by Git and Docker build contexts. Only `.env.example` with placeholder values is committed.
 
 ## Remaining Limitations & Deployment Guidance
 
-1. **Same-UID worker & kernel sharing:** Inside `sandbox-worker`, the HTTP worker JVM (PID 1) and untrusted child `javac`/`java` processes share UID `1001:1001` within the container, and standard Docker containers share the host Linux kernel. For hostile multi-tenant public workloads, isolate each execution under a separate ephemeral UID/namespace (`nsjail`/`bubblewrap`) or VM boundary such as **gVisor (`runsc`)**, **Firecracker microVMs**, or **Kata Containers**, and replace shared-container loopback execution.
-2. **In-memory rate limiting & HTTP sessions:** Rate-limit buckets and servlet sessions are currently stored in JVM memory (single-instance). Horizontal scaling requires Redis-backed sessions and distributed rate limiting.
-3. **Public exposure & demo defaults:** `docker-compose.yml` provides local-only demo defaults (seeded `demo`/`reviewer` accounts and fallback local tokens) for quick evaluation. Replace every secret in `.env`, set `EVAL_DEMO_SEED_ENABLED=false` and `EVAL_SWAGGER_ENABLED=false`, enable `EVAL_COOKIE_SECURE=true` behind TLS, and do **not** expose an unauthenticated or internet-facing code execution service without VM-level sandboxing.
-4. **LLM HTTP scheme:** `OpenAiCompatibleLlmClient` enforces HTTPS in `live` mode unless `EVAL_LLM_ALLOW_INSECURE_HTTP=true`. In `ollama` mode, plain HTTP is permitted automatically for local Ollama endpoints.
+1. **Same-UID worker & kernel sharing:** Inside `sandbox-worker`, the HTTP worker JVM (PID 1) and untrusted child `javac`/`java` processes share UID `1001:1001` within the container, and standard Docker containers share the host Linux kernel. This is acceptable **only** for local/trusted portfolio demonstrations — **never** expose this configuration as a public multi-tenant code runner. For hostile public workloads, isolate each execution under a separate ephemeral UID/namespace (`nsjail`/`bubblewrap`) or VM boundary such as **gVisor (`runsc`)**, **Firecracker microVMs**, or **Kata Containers**, and replace shared-container loopback execution.
+2. **Defensive static analysis:** `scanners/java/` defines a pinned isolated scanner container blueprint (SpotBugs + Find Security Bugs, PMD, Checkstyle, Semgrep). Until `EVAL_SCANNER_URL` is configured and reachable, `StaticAnalysisService` persists explicit `UNAVAILABLE` scan-status records and **never** reports "zero issues."
+3. **LLM HTTP scheme restriction:** `OpenAiCompatibleLlmClient` requires HTTPS unconditionally for all external hosts. Plain HTTP is allowed **only** in `ollama` mode for approved local hosts (`localhost`, `127.0.0.1`, `::1`, `host.docker.internal`, `ollama`).
+4. **Demo seeding lockdown:** `DemoDataSeeder` skips creating synthetic users, evaluations, and reviews in both `OLLAMA` and `LIVE` modes, even if `EVAL_DEMO_SEED_ENABLED=true`.
+5. **Hidden/holdout test redaction:** `EvalTaskResponse` redacts `HIDDEN` and `HOLDOUT` test case inputs and expected outputs from API responses (`[REDACTED]`), and LLM generator/repair/judge prompts receive only visible diagnostics.
+6. **In-memory rate limiting & HTTP sessions:** Rate-limit buckets and servlet sessions are currently stored in JVM memory (single-instance). Horizontal scaling requires Redis-backed sessions and distributed rate limiting.
+7. **Public exposure & demo defaults:** Replace every secret in `.env`, set `EVAL_DEMO_SEED_ENABLED=false` and `EVAL_SWAGGER_ENABLED=false`, enable `EVAL_COOKIE_SECURE=true` behind TLS, and never expose Ollama port `11434` to the LAN or internet.
 
 ## Reporting Vulnerabilities
 

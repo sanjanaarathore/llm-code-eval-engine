@@ -34,6 +34,8 @@ export function TaskStatusBadge({ status }: { status: EvalTaskStatus }) {
         return 'success';
       case 'EVALUATED':
         return 'info';
+      case 'PARTIAL':
+        return 'warning';
       case 'FAILED':
         return 'danger';
       case 'CANCELLED':
@@ -61,6 +63,9 @@ export function CorrectnessBadge({ status }: { status: CorrectnessStatus }) {
         return 'success';
       case 'UNVERIFIED':
         return 'warning';
+      case 'NOT_RUN':
+        return 'default';
+      case 'EXTRACTION_FAILED':
       case 'WRONG_ANSWER':
       case 'COMPILATION_ERROR':
       case 'RUNTIME_ERROR':

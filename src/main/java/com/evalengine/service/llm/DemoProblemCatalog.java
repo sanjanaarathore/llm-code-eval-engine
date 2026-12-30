@@ -690,15 +690,19 @@ public final class DemoProblemCatalog {
         if (prompt == null || prompt.isBlank()) {
             return Optional.empty();
         }
-        String normalized = prompt.toLowerCase(Locale.ROOT);
+        // Require an exact normalized prompt match when no catalog ID is provided —
+        // never fall back to loose keyword matching (e.g., "sum" inside an unrelated prompt).
+        String normalized = normalizePrompt(prompt);
         for (DemoProblem problem : PROBLEMS) {
-            for (String keyword : problem.keywords()) {
-                if (normalized.contains(keyword)) {
-                    return Optional.of(problem);
-                }
+            if (normalizePrompt(problem.prompt()).equals(normalized)) {
+                return Optional.of(problem);
             }
         }
         return Optional.empty();
+    }
+
+    private static String normalizePrompt(String value) {
+        return value.trim().replaceAll("\\s+", " ").toLowerCase(Locale.ROOT);
     }
 
     public static String availableTitlesSummary() {

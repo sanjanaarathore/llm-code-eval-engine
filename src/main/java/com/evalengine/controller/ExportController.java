@@ -33,24 +33,26 @@ public class ExportController {
     @GetMapping(value = "/api/export/dpo.jsonl", produces = "application/x-ndjson")
     public ResponseEntity<StreamingResponseBody> dpo(
             @RequestParam(defaultValue = "false") boolean excludeFailedPreferred,
+            @RequestParam(defaultValue = "research") String tier,
             @RequestParam(required = false) String mode,
             @RequestParam(required = false) String model,
             @RequestParam(required = false) String from,
             @RequestParam(required = false) String to
     ) {
-        var filter = new DatasetDtos.ExportFilter("dpo", excludeFailedPreferred, false, mode, model, parseStart(from), parseEnd(to));
+        var filter = new DatasetDtos.ExportFilter("dpo", excludeFailedPreferred, false, mode, model, parseStart(from), parseEnd(to), normalizeTier(tier));
         return streamAttachment("dpo-dataset.jsonl", filter);
     }
 
     @GetMapping(value = "/api/export/sft.jsonl", produces = "application/x-ndjson")
     public ResponseEntity<StreamingResponseBody> sft(
             @RequestParam(defaultValue = "false") boolean excludeFailedPreferred,
+            @RequestParam(defaultValue = "research") String tier,
             @RequestParam(required = false) String mode,
             @RequestParam(required = false) String model,
             @RequestParam(required = false) String from,
             @RequestParam(required = false) String to
     ) {
-        var filter = new DatasetDtos.ExportFilter("sft", excludeFailedPreferred, false, mode, model, parseStart(from), parseEnd(to));
+        var filter = new DatasetDtos.ExportFilter("sft", excludeFailedPreferred, false, mode, model, parseStart(from), parseEnd(to), normalizeTier(tier));
         return streamAttachment("sft-dataset.jsonl", filter);
     }
 
@@ -58,12 +60,13 @@ public class ExportController {
     public ResponseEntity<StreamingResponseBody> metadata(
             @RequestParam(defaultValue = "false") boolean excludeFailedPreferred,
             @RequestParam(defaultValue = "false") boolean includeTies,
+            @RequestParam(defaultValue = "research") String tier,
             @RequestParam(required = false) String mode,
             @RequestParam(required = false) String model,
             @RequestParam(required = false) String from,
             @RequestParam(required = false) String to
     ) {
-        var filter = new DatasetDtos.ExportFilter("metadata", excludeFailedPreferred, includeTies, mode, model, parseStart(from), parseEnd(to));
+        var filter = new DatasetDtos.ExportFilter("metadata", excludeFailedPreferred, includeTies, mode, model, parseStart(from), parseEnd(to), normalizeTier(tier));
         return streamAttachment("review-metadata.jsonl", filter);
     }
 
@@ -72,6 +75,7 @@ public class ExportController {
             @RequestParam(defaultValue = "dpo") String format,
             @RequestParam(defaultValue = "false") boolean excludeFailedPreferred,
             @RequestParam(defaultValue = "false") boolean includeTies,
+            @RequestParam(defaultValue = "research") String tier,
             @RequestParam(required = false) String mode,
             @RequestParam(required = false) String model,
             @RequestParam(required = false) String from,
@@ -82,8 +86,12 @@ public class ExportController {
             case "metadata" -> "metadata";
             default -> "dpo";
         };
-        var filter = new DatasetDtos.ExportFilter(safeFormat, excludeFailedPreferred, includeTies, mode, model, parseStart(from), parseEnd(to));
+        var filter = new DatasetDtos.ExportFilter(safeFormat, excludeFailedPreferred, includeTies, mode, model, parseStart(from), parseEnd(to), normalizeTier(tier));
         return exports.preview(filter, SecurityUtils.requireCurrentPrincipal());
+    }
+
+    private static String normalizeTier(String tier) {
+        return "strict".equalsIgnoreCase(tier) ? "strict" : "research";
     }
 
     @GetMapping("/api/v1/exports/history")

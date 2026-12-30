@@ -4,6 +4,8 @@ public enum CorrectnessStatus {
     PASSED,
     WRONG_ANSWER,
     UNVERIFIED,
+    NOT_RUN,
+    EXTRACTION_FAILED,
     COMPILATION_ERROR,
     RUNTIME_ERROR,
     TIME_LIMIT_EXCEEDED,

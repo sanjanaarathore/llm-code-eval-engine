@@ -26,9 +26,26 @@ public record CreateEvalRequest(
         @DecimalMin("0.0") @DecimalMax("2.0")
         Double temperatureB,
         @Valid @Size(max = 25, message = "maximum 25 test cases allowed")
-        List<TestCaseDto.TestCaseInput> testCases
+        List<TestCaseDto.TestCaseInput> testCases,
+        @Size(max = 24)
+        String language,
+        @Size(max = 24)
+        String comparisonMode,
+        Boolean blindReviewEnabled,
+        Boolean aiReviewEnabled,
+        Boolean repairEnabled,
+        @Size(max = 120)
+        String problemFamily
 ) {
     public CreateEvalRequest(String prompt, String className) {
-        this(prompt, className, null, null, null, null, null, List.of());
+        this(prompt, className, null, null, null, null, null, List.of(), "java", null, false, false, false, null);
+    }
+
+    public CreateEvalRequest(String prompt, String className, String problemId,
+                             String modelA, String modelB,
+                             Double temperatureA, Double temperatureB,
+                             List<TestCaseDto.TestCaseInput> testCases) {
+        this(prompt, className, problemId, modelA, modelB, temperatureA, temperatureB, testCases,
+                "java", null, false, false, false, null);
     }
 }

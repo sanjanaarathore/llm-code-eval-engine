@@ -60,9 +60,13 @@ export function CodePanel({ response, onEditorMount }: CodePanelProps) {
           <span className="truncate font-mono text-xs text-textSecondary">
             {response.modelName}
           </span>
-          <span className="hidden sm:inline text-[11px] text-textMuted">
-            temp={response.temperature.toFixed(1)}
-          </span>
+          {response.modelName !== 'Anonymous Candidate' && (
+            <span className="hidden sm:inline text-[11px] text-textMuted">
+              temp={response.temperature.toFixed(1)}
+              {response.strategyLabel ? ` · ${response.strategyLabel}` : ''}
+            </span>
+          )}
+          {response.isDuplicate && <Badge variant="warning">Duplicate</Badge>}
           {response.demoMode && <Badge variant="warning">Demo</Badge>}
         </div>
 
@@ -117,40 +121,60 @@ export function CodePanel({ response, onEditorMount }: CodePanelProps) {
 
       {/* Metrics bar */}
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-borderSubtle/70 bg-bg/60 px-4 py-1.5 text-[11px] text-textMuted">
-        <span className="inline-flex items-center gap-1">
-          <span
-            className={cn(
-              'h-1.5 w-1.5 rounded-full',
-              response.compiled ? 'bg-emerald-400' : 'bg-red-400'
-            )}
-          />
-          {response.compiled ? 'Compiled' : 'Compile failed'}
-        </span>
-        <span className="inline-flex items-center gap-1">
-          <Clock className="h-3 w-3" />
-          Gen: {formatDuration(response.generationLatencyMs)}
-        </span>
-        <span>Compile: {formatDuration(response.compilationTimeMs)}</span>
-        <span className="inline-flex items-center gap-1">
-          <Cpu className="h-3 w-3" />
-          Run: {formatDuration(response.executionTimeMs)}
-        </span>
-        {response.totalTestCount > 0 ? (
-          <span
-            className={cn(
-              'font-medium',
-              response.passedTestCount === response.totalTestCount
-                ? 'text-emerald-400'
-                : 'text-amber-400'
-            )}
-          >
-            {response.passedTestCount} / {response.totalTestCount} tests passed
-          </span>
+        {response.correctnessStatus === 'NOT_RUN' ? (
+          <>
+            <span className="inline-flex items-center gap-1 text-textSecondary font-medium">
+              <span className="h-1.5 w-1.5 rounded-full bg-slate-400" />
+              Not run in preview
+            </span>
+            <span>Compile: Not run in preview</span>
+            <span>Run: Not run in preview</span>
+            <span>
+              Tests: {response.totalTestCount > 0 ? `${response.totalTestCount} configured (not run)` : 'None configured'}
+            </span>
+          </>
         ) : (
-          <span className="text-amber-400">No correctness tests</span>
-        )}
-        {response.totalTokens !== null && (
-          <span>{response.totalTokens} tokens</span>
+          <>
+            <span className="inline-flex items-center gap-1">
+              <span
+                className={cn(
+                  'h-1.5 w-1.5 rounded-full',
+                  response.compiled ? 'bg-emerald-400' : 'bg-red-400'
+                )}
+              />
+              {response.correctnessStatus === 'EXTRACTION_FAILED'
+                ? 'Extraction failed'
+                : response.compiled
+                  ? 'Compiled'
+                  : 'Compile failed'}
+            </span>
+            <span className="inline-flex items-center gap-1">
+              <Clock className="h-3 w-3" />
+              Gen: {response.generationLatencyMs > 0 ? formatDuration(response.generationLatencyMs) : '—'}
+            </span>
+            <span>Compile: {formatDuration(response.compilationTimeMs)}</span>
+            <span className="inline-flex items-center gap-1">
+              <Cpu className="h-3 w-3" />
+              Run: {formatDuration(response.executionTimeMs)}
+            </span>
+            {response.totalTestCount > 0 ? (
+              <span
+                className={cn(
+                  'font-medium',
+                  response.passedTestCount === response.totalTestCount
+                    ? 'text-emerald-400'
+                    : 'text-amber-400'
+                )}
+              >
+                {response.passedTestCount} / {response.totalTestCount} tests passed
+              </span>
+            ) : (
+              <span className="text-amber-400">No correctness tests</span>
+            )}
+            {response.totalTokens !== null && (
+              <span>{response.totalTokens} tokens</span>
+            )}
+          </>
         )}
       </div>
 
@@ -277,10 +301,14 @@ export function CodePanel({ response, onEditorMount }: CodePanelProps) {
                               <pre
                                 className={cn(
                                   'mt-0.5 rounded bg-bg px-2 py-1 font-mono text-[11px] whitespace-pre-wrap break-all',
-                                  tc.passed ? 'text-emerald-400/90' : 'text-red-400'
+                                  tc.status === 'NOT_RUN'
+                                    ? 'text-textMuted'
+                                    : tc.passed
+                                      ? 'text-emerald-400/90'
+                                      : 'text-red-400'
                                 )}
                               >
-                                {tc.actualOutput || '(empty)'}
+                                {tc.status === 'NOT_RUN' ? 'Not run in preview' : tc.actualOutput || '(empty)'}
                               </pre>
                             </div>
                           </div>
@@ -298,7 +326,9 @@ export function CodePanel({ response, onEditorMount }: CodePanelProps) {
 
               {activeTab === 'stdout' && (
                 <pre className="font-mono text-[11px] text-textSecondary whitespace-pre-wrap break-words">
-                  {response.stdout || '(no standard output)'}
+                  {response.correctnessStatus === 'NOT_RUN'
+                    ? 'Not run in preview — no Java process executes in the browser.'
+                    : response.stdout || '(no standard output)'}
                 </pre>
               )}
 

@@ -79,6 +79,48 @@ public class EvalTask {
     @Column(name = "completed_at")
     private Instant completedAt;
 
+    @Column(nullable = false, length = 24)
+    private String language = "java";
+
+    @Column(name = "comparison_mode", nullable = false, length = 24)
+    private String comparisonMode = "strategy";
+
+    @Column(name = "provider_a", nullable = false, length = 48)
+    private String providerA = "legacy";
+
+    @Column(name = "provider_b", nullable = false, length = 48)
+    private String providerB = "legacy";
+
+    @Column(name = "suite_version", length = 64)
+    private String suiteVersion;
+
+    @Column(name = "problem_family", length = 120)
+    private String problemFamily;
+
+    @Column(name = "blind_review_enabled", nullable = false)
+    private boolean blindReviewEnabled;
+
+    @Column(name = "blind_order_swapped", nullable = false)
+    private boolean blindOrderSwapped;
+
+    @Column(name = "strategy_comparison_excluded", nullable = false)
+    private boolean strategyComparisonExcluded;
+
+    @Column(name = "duplicate_detected", nullable = false)
+    private boolean duplicateDetected;
+
+    @Column(name = "ai_review_enabled", nullable = false)
+    private boolean aiReviewEnabled;
+
+    @Column(name = "repair_enabled", nullable = false)
+    private boolean repairEnabled;
+
+    @Column(name = "git_commit", length = 64)
+    private String gitCommit;
+
+    @Column(name = "hardware_info", length = 255)
+    private String hardwareInfo;
+
     @OneToMany(mappedBy = "evalTask", cascade = CascadeType.ALL, orphanRemoval = true)
     @OrderBy("ordinalIndex ASC")
     private List<EvalTestCase> testCases = new ArrayList<>();
@@ -122,6 +164,34 @@ public class EvalTask {
     public void setStartedAt(Instant startedAt) { this.startedAt = startedAt; }
     public Instant getCompletedAt() { return completedAt; }
     public void setCompletedAt(Instant completedAt) { this.completedAt = completedAt; }
+    public String getLanguage() { return language; }
+    public void setLanguage(String language) { this.language = language; }
+    public String getComparisonMode() { return comparisonMode; }
+    public void setComparisonMode(String comparisonMode) { this.comparisonMode = comparisonMode; }
+    public String getProviderA() { return providerA; }
+    public void setProviderA(String providerA) { this.providerA = providerA; }
+    public String getProviderB() { return providerB; }
+    public void setProviderB(String providerB) { this.providerB = providerB; }
+    public String getSuiteVersion() { return suiteVersion; }
+    public void setSuiteVersion(String suiteVersion) { this.suiteVersion = suiteVersion; }
+    public String getProblemFamily() { return problemFamily; }
+    public void setProblemFamily(String problemFamily) { this.problemFamily = problemFamily; }
+    public boolean isBlindReviewEnabled() { return blindReviewEnabled; }
+    public void setBlindReviewEnabled(boolean blindReviewEnabled) { this.blindReviewEnabled = blindReviewEnabled; }
+    public boolean isBlindOrderSwapped() { return blindOrderSwapped; }
+    public void setBlindOrderSwapped(boolean blindOrderSwapped) { this.blindOrderSwapped = blindOrderSwapped; }
+    public boolean isStrategyComparisonExcluded() { return strategyComparisonExcluded; }
+    public void setStrategyComparisonExcluded(boolean strategyComparisonExcluded) { this.strategyComparisonExcluded = strategyComparisonExcluded; }
+    public boolean isDuplicateDetected() { return duplicateDetected; }
+    public void setDuplicateDetected(boolean duplicateDetected) { this.duplicateDetected = duplicateDetected; }
+    public boolean isAiReviewEnabled() { return aiReviewEnabled; }
+    public void setAiReviewEnabled(boolean aiReviewEnabled) { this.aiReviewEnabled = aiReviewEnabled; }
+    public boolean isRepairEnabled() { return repairEnabled; }
+    public void setRepairEnabled(boolean repairEnabled) { this.repairEnabled = repairEnabled; }
+    public String getGitCommit() { return gitCommit; }
+    public void setGitCommit(String gitCommit) { this.gitCommit = gitCommit; }
+    public String getHardwareInfo() { return hardwareInfo; }
+    public void setHardwareInfo(String hardwareInfo) { this.hardwareInfo = hardwareInfo; }
 
     public List<EvalTestCase> getTestCases() {
         return Collections.unmodifiableList(testCases);
