@@ -1,59 +1,98 @@
 package com.evalengine.controller;
 
 import com.evalengine.dto.CreateEvalRequest;
+import com.evalengine.dto.EvalPageResponse;
 import com.evalengine.dto.EvalTaskResponse;
+import com.evalengine.security.SecurityUtils;
 import com.evalengine.service.eval.EvalOrchestrationService;
 import com.evalengine.service.eval.EvalTaskQueryService;
+import com.evalengine.service.eval.JavaClassNameValidator;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
-import javax.lang.model.SourceVersion;
 import java.util.List;
 
-/** Exposes evaluation creation and retrieval as JSON resources. */
+/** Exposes evaluation creation, async lifecycle controls, search/pagination, and retrieval. */
 @RestController
-@RequestMapping("/api/evals")
 public class EvalTaskController {
 
     private final EvalOrchestrationService orchestration;
     private final EvalTaskQueryService queries;
 
-    /** Creates the controller with evaluation and query services. */
     public EvalTaskController(EvalOrchestrationService orchestration, EvalTaskQueryService queries) {
         this.orchestration = orchestration;
         this.queries = queries;
     }
 
-    /** Runs both variants and returns the created evaluation with its resource location. */
-    @PostMapping
+    /** Queues an asynchronous A/B evaluation and returns 202 Accepted with its resource location. */
+    @PostMapping("/api/evals")
     public ResponseEntity<EvalTaskResponse> create(@Valid @RequestBody CreateEvalRequest request) {
-        if (SourceVersion.isKeyword(request.className(), SourceVersion.RELEASE_21)) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "className must be a simple Java class name.");
+        if (!JavaClassNameValidator.isValid(request.className())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "className must be a valid ASCII Java class name.");
         }
-        var task = orchestration.evaluate(request.prompt(), request.className());
+        var principal = SecurityUtils.requireCurrentPrincipal();
+        var created = orchestration.submitAsync(request, principal);
         var location = ServletUriComponentsBuilder.fromCurrentRequestUri()
-                .path("/{id}").buildAndExpand(task.getId()).toUri();
-        return ResponseEntity.created(location).body(EvalTaskResponse.from(task, null));
+                .path("/{id}").buildAndExpand(created.id()).toUri();
+        return ResponseEntity.accepted().location(location).body(created);
     }
 
-    /** Returns an evaluation, including both variants and any submitted review. */
-    @GetMapping("/{id}")
+    @GetMapping("/api/evals/{id}")
     public EvalTaskResponse get(@PathVariable long id) {
-        return queries.get(id);
+        return queries.get(id, SecurityUtils.requireCurrentPrincipal());
     }
 
-    /** Lists evaluation summaries with their variants and any reviews. */
-    @GetMapping
+    @GetMapping("/api/evals")
     public List<EvalTaskResponse> list() {
-        return queries.list();
+        return queries.list(SecurityUtils.requireCurrentPrincipal());
+    }
+
+    @GetMapping("/api/v1/evals")
+    public EvalPageResponse search(
+            @RequestParam(required = false) String search,
+            @RequestParam(required = false) String status,
+            @RequestParam(required = false) String model,
+            @RequestParam(required = false) String reviewStatus,
+            @RequestParam(required = false) String mode,
+            @RequestParam(required = false) String from,
+            @RequestParam(required = false) String to,
+            @RequestParam(defaultValue = "createdAt,desc") String sort,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "15") int size
+    ) {
+        return queries.search(SecurityUtils.requireCurrentPrincipal(),
+                search, status, model, reviewStatus, mode, from, to, sort, page, size);
+    }
+
+    @GetMapping("/api/v1/evals/next-pending")
+    public ResponseEntity<EvalTaskResponse> nextPending(@RequestParam(required = false) Long excludeId) {
+        var next = queries.nextPendingReview(SecurityUtils.requireCurrentPrincipal(), excludeId);
+        return next == null ? ResponseEntity.noContent().build() : ResponseEntity.ok(next);
+    }
+
+    @PostMapping("/api/v1/evals/{id}/cancel")
+    public EvalTaskResponse cancel(@PathVariable long id) {
+        return orchestration.cancel(id, SecurityUtils.requireCurrentPrincipal());
+    }
+
+    @PostMapping("/api/v1/evals/{id}/retry")
+    public ResponseEntity<EvalTaskResponse> retry(@PathVariable long id) {
+        return ResponseEntity.accepted().body(orchestration.retry(id, SecurityUtils.requireCurrentPrincipal()));
+    }
+
+    @DeleteMapping("/api/v1/evals/{id}")
+    public ResponseEntity<Void> delete(@PathVariable long id) {
+        queries.delete(id, SecurityUtils.requireCurrentPrincipal());
+        return ResponseEntity.noContent().build();
     }
 }

@@ -2,6 +2,7 @@ package com.evalengine.controller;
 
 import com.evalengine.dto.PreferenceReviewResponse;
 import com.evalengine.dto.SubmitReviewRequest;
+import com.evalengine.security.SecurityUtils;
 import com.evalengine.service.eval.ReviewService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
@@ -17,15 +18,13 @@ public class ReviewController {
 
     private final ReviewService reviews;
 
-    /** Creates the controller with the review service. */
     public ReviewController(ReviewService reviews) {
         this.reviews = reviews;
     }
 
-    /** Submits a preference and rubric scores and returns the saved review. */
     @PostMapping("/api/evals/{id}/review")
     @ResponseStatus(HttpStatus.CREATED)
     public PreferenceReviewResponse submit(@PathVariable long id, @Valid @RequestBody SubmitReviewRequest request) {
-        return reviews.submit(id, request);
+        return reviews.submit(id, request, SecurityUtils.requireCurrentPrincipal());
     }
 }
