@@ -1,0 +1,113 @@
+name: CI
+
+on:
+  push:
+    branches: [main, "feat/**"]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    name: Backend Test & Package
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+      - name: Verify backend (compile, test, JaCoCo report)
+        run: mvn --batch-mode --no-transfer-progress verify
+      - name: Upload coverage report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: backend-jacoco-coverage
+          path: target/site/jacoco/
+
+  postgres-migrations:
+    name: PostgreSQL 16 Flyway Validation
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: evalengine_ci
+          POSTGRES_USER: evalengine
+          POSTGRES_PASSWORD: ci_test_password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U evalengine -d evalengine_ci"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+      - name: Validate Flyway migrations & Hibernate schema against PostgreSQL 16
+        run: >-
+          mvn --batch-mode --no-transfer-progress test -Dtest=EvalEngineApplicationTest
+          -Dspring.datasource.url=jdbc:postgresql://localhost:5432/evalengine_ci
+          -Dspring.datasource.username=evalengine
+          -Dspring.datasource.password=ci_test_password
+          -Deval.sandbox.mode=disabled
+
+  sandbox-worker:
+    name: Sandbox Worker Test & Package
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: sandbox-worker
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+          cache-dependency-path: sandbox-worker/pom.xml
+      - name: Verify sandbox worker
+        run: mvn --batch-mode --no-transfer-progress verify
+
+  frontend:
+    name: Frontend Lint, Typecheck, Test & Build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+
+  docker:
+    name: Docker Build Verification
+    runs-on: ubuntu-latest
+    needs: [backend, sandbox-worker, frontend]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate docker-compose config
+        run: docker compose config --quiet
+      - name: Build backend image
+        run: docker build -t evalengine-backend:ci .
+      - name: Build sandbox-worker image
+        run: docker build -t evalengine-sandbox-worker:ci ./sandbox-worker
+      - name: Build frontend image
+        run: docker build -t evalengine-frontend:ci ./frontend
