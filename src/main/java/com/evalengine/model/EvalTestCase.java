@@ -38,6 +38,24 @@ public class EvalTestCase {
     @Column(name = "expected_output", nullable = false, columnDefinition = "TEXT")
     private String expectedOutput = "";
 
+    @Column(nullable = false, length = 48)
+    private String category = "standard";
+
+    @Column(nullable = false, length = 16)
+    private String visibility = "VISIBLE";
+
+    @Column(nullable = false, length = 32)
+    private String source = "USER";
+
+    @Column(nullable = false)
+    private boolean verified = true;
+
+    @Column(name = "comparison_mode", nullable = false, length = 24)
+    private String comparisonMode = "NORMALIZED";
+
+    @Column(name = "numeric_tolerance")
+    private Double numericTolerance;
+
     public Long getId() { return id; }
     public EvalTask getEvalTask() { return evalTask; }
     public void setEvalTask(EvalTask evalTask) { this.evalTask = evalTask; }
@@ -49,4 +67,16 @@ public class EvalTestCase {
     public void setStdin(String stdin) { this.stdin = stdin; }
     public String getExpectedOutput() { return expectedOutput; }
     public void setExpectedOutput(String expectedOutput) { this.expectedOutput = expectedOutput; }
+    public String getCategory() { return category; }
+    public void setCategory(String category) { this.category = category; }
+    public String getVisibility() { return visibility; }
+    public void setVisibility(String visibility) { this.visibility = visibility; }
+    public String getSource() { return source; }
+    public void setSource(String source) { this.source = source; }
+    public boolean isVerified() { return verified; }
+    public void setVerified(boolean verified) { this.verified = verified; }
+    public String getComparisonMode() { return comparisonMode; }
+    public void setComparisonMode(String comparisonMode) { this.comparisonMode = comparisonMode; }
+    public Double getNumericTolerance() { return numericTolerance; }
+    public void setNumericTolerance(Double numericTolerance) { this.numericTolerance = numericTolerance; }
 }

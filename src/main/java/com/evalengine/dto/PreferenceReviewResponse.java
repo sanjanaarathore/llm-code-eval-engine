@@ -13,7 +13,10 @@ public record PreferenceReviewResponse(
         int maintainabilityScore,
         String rationale,
         String reviewerUsername,
-        Instant reviewedAt
+        Instant reviewedAt,
+        boolean blind,
+        boolean presentedOrderSwapped,
+        boolean authorReview
 ) {
     public static PreferenceReviewResponse from(PreferenceReview review) {
         return new PreferenceReviewResponse(
@@ -25,7 +28,10 @@ public record PreferenceReviewResponse(
                 review.getMaintainabilityScore(),
                 review.getRationale(),
                 review.getReviewer() == null ? null : review.getReviewer().getUsername(),
-                review.getReviewedAt()
+                review.getReviewedAt(),
+                review.isBlind(),
+                review.isPresentedOrderSwapped(),
+                review.isAuthorReview()
         );
     }
 }

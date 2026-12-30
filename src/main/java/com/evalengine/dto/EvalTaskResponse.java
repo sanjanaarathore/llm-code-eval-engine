@@ -3,6 +3,7 @@ package com.evalengine.dto;
 import com.evalengine.model.EvalTask;
 import com.evalengine.model.EvalTaskStatus;
 import com.evalengine.model.ExecutionMode;
+import com.evalengine.model.ModelResponse;
 import com.evalengine.model.PreferenceReview;
 
 import java.time.Instant;
@@ -29,17 +30,46 @@ public record EvalTaskResponse(
         Instant completedAt,
         List<TestCaseDto.TestCaseView> testCases,
         List<ModelResponseDto> modelResponses,
-        PreferenceReviewResponse review
+        PreferenceReviewResponse review,
+        String language,
+        String comparisonMode,
+        String providerA,
+        String providerB,
+        boolean blindReviewEnabled,
+        boolean blindActive,
+        boolean strategyComparisonExcluded,
+        boolean duplicateDetected,
+        boolean aiReviewEnabled,
+        boolean repairEnabled
 ) {
     public static EvalTaskResponse from(EvalTask task, PreferenceReview review) {
-        var responses = task.getModelResponses().stream()
-                .map(ModelResponseDto::from)
-                .sorted(Comparator.comparing(ModelResponseDto::variantLabel))
+        return from(task, review, true);
+    }
+
+    public static EvalTaskResponse from(EvalTask task, PreferenceReview review, boolean redactHiddenTests) {
+        boolean blindActive = task.isBlindReviewEnabled() && review == null && task.getStatus() == EvalTaskStatus.EVALUATED;
+        List<ModelResponse> ordered = task.getModelResponses().stream()
+                .sorted(Comparator.comparing(ModelResponse::getVariantLabel))
                 .toList();
+
+        List<ModelResponseDto> responses;
+        if (blindActive && ordered.size() == 2 && task.isBlindOrderSwapped()) {
+            // Swap visual slots A/B without leaking identity; ReviewService maps votes back using task.isBlindOrderSwapped().
+            responses = List.of(
+                    ModelResponseDto.from(ordered.get(1), true, "A"),
+                    ModelResponseDto.from(ordered.get(0), true, "B")
+            );
+        } else {
+            responses = ordered.stream()
+                    .map(r -> ModelResponseDto.from(r, blindActive, r.getVariantLabel()))
+                    .toList();
+        }
+
         var tests = task.getTestCases().stream()
-                .map(TestCaseDto.TestCaseView::from)
+                .map(tc -> TestCaseDto.TestCaseView.from(tc, redactHiddenTests))
                 .sorted(Comparator.comparingInt(TestCaseDto.TestCaseView::ordinalIndex))
                 .toList();
+
         return new EvalTaskResponse(
                 task.getId(),
                 task.getPrompt(),
@@ -47,10 +77,10 @@ public record EvalTaskResponse(
                 task.getStatus(),
                 task.getExecutionMode(),
                 task.getProblemId(),
-                task.getModelA(),
-                task.getModelB(),
-                task.getTemperatureA(),
-                task.getTemperatureB(),
+                blindActive ? "Anonymous Candidate" : task.getModelA(),
+                blindActive ? "Anonymous Candidate" : task.getModelB(),
+                blindActive ? 0.0 : task.getTemperatureA(),
+                blindActive ? 0.0 : task.getTemperatureB(),
                 task.getFailureMessage(),
                 task.getAttemptCount(),
                 task.getOwner() == null ? null : task.getOwner().getUsername(),
@@ -60,7 +90,17 @@ public record EvalTaskResponse(
                 task.getCompletedAt(),
                 tests,
                 responses,
-                review == null ? null : PreferenceReviewResponse.from(review)
+                review == null ? null : PreferenceReviewResponse.from(review),
+                task.getLanguage(),
+                task.getComparisonMode(),
+                blindActive ? "redacted" : task.getProviderA(),
+                blindActive ? "redacted" : task.getProviderB(),
+                task.isBlindReviewEnabled(),
+                blindActive,
+                task.isStrategyComparisonExcluded(),
+                task.isDuplicateDetected(),
+                task.isAiReviewEnabled(),
+                task.isRepairEnabled()
         );
     }
 }

@@ -106,6 +106,7 @@ public class JsonlExportService {
     public void streamExport(DatasetDtos.ExportFilter filter, UserPrincipal principal, OutputStream outputStream) throws IOException {
         var out = new BufferedWriter(new OutputStreamWriter(outputStream, StandardCharsets.UTF_8));
         var counters = new ExportCounters();
+        java.security.MessageDigest digest = newSha256();
         int pageNum = 0;
 
         while (true) {
@@ -131,6 +132,8 @@ public class JsonlExportService {
                 break;
             }
             for (String line : payload.lines()) {
+                byte[] bytes = (line + "\n").getBytes(StandardCharsets.UTF_8);
+                digest.update(bytes);
                 out.write(line);
                 out.write('\n');
             }
@@ -143,6 +146,7 @@ public class JsonlExportService {
         if (counters.failedPreferred > 0) {
             counters.warnings.add(counters.failedPreferred + " included record(s) have a preferred solution that did not pass compilation/tests.");
         }
+        String manifestHash = java.util.HexFormat.of().formatHex(digest.digest());
 
         writeTx.executeWithoutResult(status -> {
             var history = new DatasetExportRecord();
@@ -151,6 +155,9 @@ public class JsonlExportService {
             history.setRecordCount(counters.included);
             history.setWarningsCount(counters.warnings.size());
             history.setFiltersSummary(filter.summary());
+            history.setExportTier(filter.isStrict() ? "strict" : "research");
+            history.setManifestSha256(manifestHash);
+            history.setDatasetVersion("v4-" + manifestHash.substring(0, 12));
             exportHistory.save(history);
         });
     }
@@ -159,6 +166,7 @@ public class JsonlExportService {
     public DatasetDtos.DatasetPreviewResponse preview(DatasetDtos.ExportFilter filter, UserPrincipal principal) {
         List<String> lines = new ArrayList<>();
         var counters = new ExportCounters();
+        java.security.MessageDigest digest = newSha256();
         int pageNum = 0;
 
         long incompleteCount = principal.isPrivilegedReviewer()
@@ -175,6 +183,7 @@ public class JsonlExportService {
                 try {
                     String json = writer.writeValueAsString(mapRecord(review, filter.format()));
                     mapper.readTree(json);
+                    digest.update((json + "\n").getBytes(StandardCharsets.UTF_8));
                     if (lines.size() < PREVIEW_LIMIT) {
                         lines.add(json);
                     }
@@ -192,14 +201,20 @@ public class JsonlExportService {
         if (counters.failedPreferred > 0) {
             counters.warnings.add(counters.failedPreferred + " included record(s) have a preferred solution that did not pass compilation/tests.");
         }
+        String manifestHash = java.util.HexFormat.of().formatHex(digest.digest());
 
         var report = new DatasetDtos.DatasetValidationReport(
                 counters.invalidJsonLines == 0,
                 counters.included,
                 counters.excludedTies,
                 counters.excludedIncomplete,
+                counters.excludedDuplicates,
+                counters.excludedDemo,
+                counters.excludedUnverified,
                 counters.failedPreferred,
                 counters.invalidJsonLines,
+                manifestHash,
+                filter.isStrict() ? "strict" : "research",
                 counters.warnings
         );
         return new DatasetDtos.DatasetPreviewResponse(
@@ -233,12 +248,18 @@ public class JsonlExportService {
     }
 
     private boolean passesFilter(PreferenceReview review, DatasetDtos.ExportFilter filter, ExportCounters counters) {
-        boolean isTie = "TIE".equals(review.getPreferredVariant());
+        String choice = review.getPreferredVariant();
+        boolean isTie = "TIE".equals(choice) || "ABSTAIN".equals(choice);
         if (isTie && !("metadata".equalsIgnoreCase(filter.format()) && filter.includeTies())) {
             counters.excludedTies++;
             return false;
         }
         var task = review.getEvalTask();
+        boolean strict = filter.isStrict();
+        if (strict && task.getExecutionMode() == com.evalengine.model.ExecutionMode.DEMO) {
+            counters.excludedDemo++;
+            return false;
+        }
         if (filter.mode() != null && !filter.mode().isBlank()
                 && !task.getExecutionMode().name().equalsIgnoreCase(filter.mode().trim())) {
             return false;
@@ -258,7 +279,19 @@ public class JsonlExportService {
             return false;
         }
         if (!isTie) {
-            ModelResponse preferredResp = findVariant(review, review.getPreferredVariant());
+            if (strict && task.isDuplicateDetected() && "dpo".equalsIgnoreCase(filter.format())) {
+                counters.excludedDuplicates++;
+                return false;
+            }
+            ModelResponse preferredResp = findVariant(review, choice);
+            boolean verifiedPass = preferredResp.isCompiled()
+                    && preferredResp.getTotalTestCount() > 0
+                    && preferredResp.isPassed()
+                    && preferredResp.getCorrectnessStatus() == com.evalengine.model.CorrectnessStatus.PASSED;
+            if (strict && !verifiedPass) {
+                counters.excludedUnverified++;
+                return false;
+            }
             boolean preferredHealthy = preferredResp.isCompiled() && (preferredResp.getTotalTestCount() == 0
                     ? preferredResp.isExecutionSucceeded()
                     : preferredResp.isPassed());
@@ -270,6 +303,23 @@ public class JsonlExportService {
             }
         }
         return true;
+    }
+
+    /** Deterministic train/validation/test split grouped by problem family or normalized prompt (80/10/10). */
+    public static String assignSplit(String groupKey) {
+        String key = groupKey == null ? "" : groupKey.trim().toLowerCase(Locale.ROOT);
+        int bucket = Math.floorMod(key.hashCode(), 10);
+        if (bucket == 0) return "test";
+        if (bucket == 1) return "val";
+        return "train";
+    }
+
+    private static java.security.MessageDigest newSha256() {
+        try {
+            return java.security.MessageDigest.getInstance("SHA-256");
+        } catch (java.security.NoSuchAlgorithmException e) {
+            throw new IllegalStateException("SHA-256 unavailable", e);
+        }
     }
 
     private Object mapRecord(PreferenceReview review, String format) {
@@ -347,6 +397,9 @@ public class JsonlExportService {
         int included;
         int excludedTies;
         int excludedIncomplete;
+        int excludedDuplicates;
+        int excludedDemo;
+        int excludedUnverified;
         int failedPreferred;
         int invalidJsonLines;
         final List<String> warnings = new ArrayList<>();

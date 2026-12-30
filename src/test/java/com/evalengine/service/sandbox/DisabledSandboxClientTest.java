@@ -17,7 +17,7 @@ class DisabledSandboxClientTest {
         return new AppProperties(
                 "1.0.0",
                 new AppProperties.LlmProperties("mock", "https://api.openai.com/v1/chat/completions", "", false,
-                        "demo-fast", "demo-readable", "demo-fast,demo-readable", 1, 100, 30),
+                        "demo-fast", "demo-readable", "demo-fast,demo-readable", 1, 100, 30, 1, 1536, "strategy"),
                 new AppProperties.SandboxProperties(mode, "http://sandbox-worker:8090", "", 5, 5, 65536, 4),
                 new AppProperties.CorsProperties(""),
                 new AppProperties.RateLimitProperties(false, 20, 30),

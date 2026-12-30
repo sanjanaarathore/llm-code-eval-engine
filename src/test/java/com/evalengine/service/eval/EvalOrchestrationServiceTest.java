@@ -7,12 +7,15 @@ import com.evalengine.model.CorrectnessStatus;
 import com.evalengine.model.EvalTask;
 import com.evalengine.model.EvalTaskStatus;
 import com.evalengine.model.ExecutionMode;
+import com.evalengine.model.ModelResponse;
 import com.evalengine.model.UserAccount;
+import com.evalengine.repository.CandidateAttemptRepository;
 import com.evalengine.repository.EvalTaskRepository;
 import com.evalengine.repository.ModelResponseRepository;
 import com.evalengine.repository.UserAccountRepository;
 import com.evalengine.service.llm.GenerationResult;
 import com.evalengine.service.llm.LlmClient;
+import com.evalengine.service.llm.ProviderRegistryService;
 import com.evalengine.service.sandbox.CodeExecutionClient;
 import com.evalengine.service.sandbox.CodeExtractor;
 import org.junit.jupiter.api.BeforeEach;
@@ -36,7 +39,6 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.lenient;
-import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -49,7 +51,9 @@ class EvalOrchestrationServiceTest {
     @Mock private CodeExecutionClient executionClient;
     @Mock private EvalTaskRepository tasks;
     @Mock private ModelResponseRepository responses;
+    @Mock private CandidateAttemptRepository attempts;
     @Mock private UserAccountRepository users;
+    @Mock private ProviderRegistryService providerRegistry;
     @Mock private PlatformTransactionManager transactions;
 
     private EvalOrchestrationService service;
@@ -60,17 +64,28 @@ class EvalOrchestrationServiceTest {
         var props = new AppProperties(
                 "1.0.0",
                 new AppProperties.LlmProperties("mock", "https://api.openai.com/v1/chat/completions", "", false,
-                        "model-a", "model-b", "model-a,model-b", 1, 100, 30),
+                        "model-a", "model-b", "model-a,model-b", 1, 100, 30, 2, 1536, "model"),
                 new AppProperties.SandboxProperties("local-unsafe", "", "", 5, 5, 65536, 4),
                 new AppProperties.CorsProperties(""),
                 new AppProperties.RateLimitProperties(false, 20, 30),
                 new AppProperties.DemoProperties(false, "", "", "", "", "", "")
         );
         service = new EvalOrchestrationService(
-                client, new CodeExtractor(), executionClient, tasks, responses, users, transactions,
+                client, new CodeExtractor(), executionClient, tasks, responses, attempts, users,
+                providerRegistry, transactions,
                 Executors.newVirtualThreadPerTaskExecutor(), new Semaphore(4), props);
         lenient().when(transactions.getTransaction(any())).thenAnswer(inv -> new SimpleTransactionStatus());
         lenient().when(client.executionMode()).thenReturn(ExecutionMode.DEMO);
+        lenient().when(providerRegistry.isModelAllowed(any())).thenReturn(true);
+        lenient().when(providerRegistry.activeProviderId()).thenReturn("demo-catalog");
+        lenient().when(attempts.save(any())).thenAnswer(inv -> inv.getArgument(0));
+        lenient().when(responses.save(any())).thenAnswer(inv -> {
+            ModelResponse mr = inv.getArgument(0);
+            if (storedTask != null) {
+                storedTask.addModelResponse(mr);
+            }
+            return mr;
+        });
 
         var owner = new UserAccount();
         ReflectionTestUtils.setField(owner, "id", 1L);
@@ -114,23 +129,40 @@ class EvalOrchestrationServiceTest {
         assertEquals(EvalTaskStatus.EVALUATED, actual.getStatus());
         assertNotNull(actual.getCompletedAt());
         assertEquals(2, actual.getModelResponses().size());
-        assertEquals(CorrectnessStatus.UNVERIFIED, actual.getModelResponses().get(0).getCorrectnessStatus());
-        assertEquals(CorrectnessStatus.COMPILATION_ERROR, actual.getModelResponses().get(1).getCorrectnessStatus());
+        assertTrue(actual.getModelResponses().stream().anyMatch(r -> r.getCorrectnessStatus() == CorrectnessStatus.UNVERIFIED));
+        assertTrue(actual.getModelResponses().stream().anyMatch(r -> r.getCorrectnessStatus() == CorrectnessStatus.COMPILATION_ERROR));
     }
 
     @Test
-    void transitionsTaskToFailedWhenGenerationThrows() {
+    void preservesSucceededCandidateBAsPartialWhenAFails() {
         when(client.generateCode(PROMPT, CLASS_NAME, "model-a", 0.2, null, "A"))
                 .thenThrow(new IllegalStateException("Provider unavailable"));
         when(client.generateCode(PROMPT, CLASS_NAME, "model-b", 0.8, null, "B"))
                 .thenReturn(new GenerationResult("class Main {}", "model-b", 5, null, null, null, true));
+        when(executionClient.execute("class Main {}", CLASS_NAME, List.of()))
+                .thenReturn(new ExecutionResult(true, true, false, CorrectnessStatus.UNVERIFIED, "ok", "", 10, 5, List.of(), 0, 0));
+
+        var result = service.evaluateNow(new CreateEvalRequest(PROMPT, CLASS_NAME), 1L);
+
+        assertEquals(EvalTaskStatus.PARTIAL, result.getStatus());
+        assertEquals(1, result.getModelResponses().size());
+        assertEquals("B", result.getModelResponses().getFirst().getVariantLabel());
+        assertTrue(result.getFailureMessage().contains("Retry A"));
+        assertNotNull(result.getCompletedAt());
+    }
+
+    @Test
+    void transitionsTaskToFailedWhenBothCandidatesFail() {
+        when(client.generateCode(PROMPT, CLASS_NAME, "model-a", 0.2, null, "A"))
+                .thenThrow(new IllegalStateException("Timeout A"));
+        when(client.generateCode(PROMPT, CLASS_NAME, "model-b", 0.8, null, "B"))
+                .thenThrow(new IllegalStateException("Timeout B"));
 
         var result = service.evaluateNow(new CreateEvalRequest(PROMPT, CLASS_NAME), 1L);
 
         assertEquals(EvalTaskStatus.FAILED, result.getStatus());
-        assertEquals("Provider unavailable", result.getFailureMessage());
+        assertEquals(0, result.getModelResponses().size());
         assertNotNull(result.getCompletedAt());
-        verifyNoInteractions(responses);
     }
 
     @Test

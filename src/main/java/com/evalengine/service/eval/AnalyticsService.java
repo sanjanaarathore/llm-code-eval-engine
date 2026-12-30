@@ -95,7 +95,7 @@ public class AnalyticsService {
         Map<String, String> definitions = new LinkedHashMap<>();
         definitions.put("Compilation Success Rate", "Percentage of generated model responses that compiled cleanly with javac without errors or timeouts.");
         definitions.put("Test Correctness Rate", "Percentage of test-verified responses where all configured test cases matched expected output under normalized comparison. Unverified runs without test cases are excluded from the denominator.");
-        definitions.put("Model Win Rate", "wins / (wins + losses) across decisive human preference reviews (ties excluded).");
+        definitions.put("Model Win Rate", "wins / (wins + losses) across decisive human preference reviews (ties, abstentions, and same-model strategy comparisons excluded).");
         definitions.put("Average Execution Time", "Mean wall-clock execution duration in milliseconds across responses that completed compilation.");
         definitions.put("Exportable Dataset Records", "Count of reviewed evaluations where the reviewer chose A or B (ties and incomplete evaluations excluded).");
 
@@ -132,7 +132,9 @@ public class AnalyticsService {
         long totalResponses = 0, compiledResponses = 0, verifiedResponses = 0, passedResponses = 0;
         long execTimeSum = 0, execTimeCount = 0;
         long availableDatasetRecords = reviewByTask.values().stream()
-                .filter(r -> !"TIE".equals(r.getPreferredVariant()) && r.getEvalTask().getStatus() == EvalTaskStatus.REVIEWED)
+                .filter(r -> !"TIE".equals(r.getPreferredVariant())
+                        && !"ABSTAIN".equals(r.getPreferredVariant())
+                        && r.getEvalTask().getStatus() == EvalTaskStatus.REVIEWED)
                 .count();
 
         Map<String, int[]> trendMap = new TreeMap<>();
@@ -163,7 +165,7 @@ public class AnalyticsService {
                     acc.execTimeSum += mr.getExecutionTimeMs();
                     acc.execTimeCount++;
                 }
-                if (mr.getTotalTestCount() > 0) {
+                if (mr.getTotalTestCount() > 0 && mr.getCorrectnessStatus() != CorrectnessStatus.NOT_RUN) {
                     verifiedResponses++;
                     acc.verified++;
                     if (mr.isPassed()) {
@@ -171,8 +173,9 @@ public class AnalyticsService {
                         acc.passed++;
                     }
                 }
-                if (review != null) {
-                    if ("TIE".equals(review.getPreferredVariant())) {
+                // Exclude same-model strategy comparisons from cross-model win rates honestly.
+                if (review != null && !task.isStrategyComparisonExcluded()) {
+                    if ("TIE".equals(review.getPreferredVariant()) || "ABSTAIN".equals(review.getPreferredVariant())) {
                         acc.ties++;
                     } else if (review.getPreferredVariant().equals(mr.getVariantLabel())) {
                         acc.wins++;
@@ -216,17 +219,31 @@ public class AnalyticsService {
     }
 
     private List<EvalTask> loadScopedTasks(UserPrincipal principal) {
-        var limit = PageRequest.of(0, 1000);
-        return principal.isPrivilegedReviewer()
-                ? tasks.findAllByOrderByCreatedAtDesc(limit)
-                : tasks.findAllByOwnerIdOrderByCreatedAtDesc(principal.getId(), limit);
+        // Load all scoped tasks in bounded pages (removes the previous hard 1,000-task cap).
+        List<EvalTask> collected = new ArrayList<>();
+        int pageNum = 0;
+        final int batchSize = 500;
+        while (true) {
+            var pageable = PageRequest.of(pageNum++, batchSize);
+            List<EvalTask> batch = principal.isPrivilegedReviewer()
+                    ? tasks.findAllByOrderByCreatedAtDesc(pageable)
+                    : tasks.findAllByOwnerIdOrderByCreatedAtDesc(principal.getId(), pageable);
+            collected.addAll(batch);
+            if (batch.size() < batchSize) {
+                break;
+            }
+        }
+        return collected;
     }
 
     private Map<Long, PreferenceReview> loadReviewsFor(List<EvalTask> taskList) {
         if (taskList.isEmpty()) return Map.of();
         var ids = taskList.stream().map(EvalTask::getId).toList();
-        return reviews.findAllByEvalTaskIdIn(ids).stream()
-                .collect(Collectors.toMap(r -> r.getEvalTask().getId(), Function.identity()));
+        Map<Long, PreferenceReview> result = new HashMap<>();
+        for (var r : reviews.findAllByEvalTaskIdIn(ids)) {
+            result.putIfAbsent(r.getEvalTask().getId(), r);
+        }
+        return result;
     }
 
     private static final class ModelAccumulator {

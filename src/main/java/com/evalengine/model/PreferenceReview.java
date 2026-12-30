@@ -21,15 +21,15 @@ public class PreferenceReview {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @OneToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "eval_task_id", nullable = false, unique = true)
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "eval_task_id", nullable = false)
     private EvalTask evalTask;
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "reviewer_id")
     private UserAccount reviewer;
 
-    @Column(name = "preferred_variant", nullable = false, length = 3)
+    @Column(name = "preferred_variant", nullable = false, length = 16)
     private String preferredVariant;
 
     @Column(name = "readability_score", nullable = false)
@@ -46,6 +46,21 @@ public class PreferenceReview {
 
     @Column(nullable = false, columnDefinition = "TEXT")
     private String rationale;
+
+    @Column(name = "is_blind", nullable = false)
+    private boolean blind;
+
+    @Column(name = "presented_order_swapped", nullable = false)
+    private boolean presentedOrderSwapped;
+
+    @Column(name = "is_author_review", nullable = false)
+    private boolean authorReview;
+
+    @Column(name = "scores_a_json", columnDefinition = "TEXT")
+    private String scoresAJson;
+
+    @Column(name = "scores_b_json", columnDefinition = "TEXT")
+    private String scoresBJson;
 
     @Column(name = "reviewed_at", nullable = false, updatable = false)
     private Instant reviewedAt = Instant.now();
@@ -67,5 +82,15 @@ public class PreferenceReview {
     public void setMaintainabilityScore(int maintainabilityScore) { this.maintainabilityScore = maintainabilityScore; }
     public String getRationale() { return rationale; }
     public void setRationale(String rationale) { this.rationale = rationale; }
+    public boolean isBlind() { return blind; }
+    public void setBlind(boolean blind) { this.blind = blind; }
+    public boolean isPresentedOrderSwapped() { return presentedOrderSwapped; }
+    public void setPresentedOrderSwapped(boolean presentedOrderSwapped) { this.presentedOrderSwapped = presentedOrderSwapped; }
+    public boolean isAuthorReview() { return authorReview; }
+    public void setAuthorReview(boolean authorReview) { this.authorReview = authorReview; }
+    public String getScoresAJson() { return scoresAJson; }
+    public void setScoresAJson(String scoresAJson) { this.scoresAJson = scoresAJson; }
+    public String getScoresBJson() { return scoresBJson; }
+    public void setScoresBJson(String scoresBJson) { this.scoresBJson = scoresBJson; }
     public Instant getReviewedAt() { return reviewedAt; }
 }

@@ -36,6 +36,15 @@ public class DatasetExportRecord {
     @Column(name = "filters_summary", length = 512)
     private String filtersSummary;
 
+    @Column(name = "export_tier", nullable = false, length = 24)
+    private String exportTier = "research";
+
+    @Column(name = "manifest_sha256", length = 64)
+    private String manifestSha256;
+
+    @Column(name = "dataset_version", length = 64)
+    private String datasetVersion;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt = Instant.now();
 
@@ -50,5 +59,11 @@ public class DatasetExportRecord {
     public void setWarningsCount(int warningsCount) { this.warningsCount = warningsCount; }
     public String getFiltersSummary() { return filtersSummary; }
     public void setFiltersSummary(String filtersSummary) { this.filtersSummary = filtersSummary; }
+    public String getExportTier() { return exportTier; }
+    public void setExportTier(String exportTier) { this.exportTier = exportTier; }
+    public String getManifestSha256() { return manifestSha256; }
+    public void setManifestSha256(String manifestSha256) { this.manifestSha256 = manifestSha256; }
+    public String getDatasetVersion() { return datasetVersion; }
+    public void setDatasetVersion(String datasetVersion) { this.datasetVersion = datasetVersion; }
     public Instant getCreatedAt() { return createdAt; }
 }

@@ -19,6 +19,14 @@ public record SystemStatusResponse(
         int compileTimeoutSeconds,
         int execTimeoutSeconds,
         String appVersion,
-        String outputComparisonPolicy
+        String outputComparisonPolicy,
+        String comparisonMode,
+        int llmMaxConcurrency,
+        int llmMaxOutputTokens,
+        int llmTimeoutSeconds,
+        String activeProviderId,
+        boolean ollamaReachable,
+        boolean ollamaModelInstalled,
+        boolean ollamaInferenceVerified
 ) {
 }
