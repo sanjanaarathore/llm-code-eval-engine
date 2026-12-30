@@ -1,6 +1,7 @@
 # LLM Code Evaluation Engine
 
 [![CI](https://github.com/sanjanaarathore/llm-code-eval-engine/actions/workflows/ci.yml/badge.svg)](https://github.com/sanjanaarathore/llm-code-eval-engine/actions/workflows/ci.yml)
+[![GitHub Pages Demo](https://img.shields.io/badge/Live%20Demo-GitHub%20Pages-2563eb?logo=githubpages&logoColor=white)](https://sanjanaarathore.github.io/llm-code-eval-engine/)
 ![Java 21](https://img.shields.io/badge/Java-21-007396?logo=openjdk&logoColor=white)
 ![Spring Boot 3.5](https://img.shields.io/badge/Spring%20Boot-3.5.16-6DB33F?logo=springboot&logoColor=white)
 ![React 19](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=111)
@@ -10,6 +11,8 @@
 
 A full-stack engineering platform that generates competing Java 21 solutions using Large Language Models (or deterministic offline demo fixtures), compiles and evaluates them against correctness test cases inside an isolated container worker, collects structured human preference feedback, and exports validated UTF-8 **SFT**, **DPO**, and **review metadata** JSONL datasets for downstream fine-tuning pipelines.
 
+> **Live Static Frontend Demo:** [https://sanjanaarathore.github.io/llm-code-eval-engine/](https://sanjanaarathore.github.io/llm-code-eval-engine/)  
+> *Note: GitHub Pages hosts a static browser-only preview (`localStorage` + deterministic fixture catalog; no Spring Boot backend, PostgreSQL, or isolated `sandbox-worker` Java compilation runs on static hosting). Use `docker compose up --build` locally for the complete backend and real isolated code execution.*  
 > **Scope note:** This application prepares and validates preference datasets for downstream model training workflows. It does **not** perform model training or fine-tuning itself.
 
 ---

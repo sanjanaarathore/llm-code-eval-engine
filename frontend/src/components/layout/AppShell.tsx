@@ -18,7 +18,7 @@ import {
   Sun,
   X,
 } from 'lucide-react';
-import { api } from '@/lib/api';
+import { api, IS_STATIC_DEMO } from '@/lib/api';
 import { useAuth } from '@/context/AuthContext';
 import { useTheme } from '@/lib/theme';
 import { cn } from '@/lib/utils';
@@ -216,6 +216,23 @@ export function AppShell() {
             </button>
           </div>
         </header>
+
+        {IS_STATIC_DEMO && (
+          <div className="border-b border-amber-500/30 bg-amber-500/10 px-4 sm:px-6 py-2 text-xs text-amber-800 dark:text-amber-200 flex flex-wrap items-center justify-between gap-2">
+            <span>
+              <strong>Static GitHub Pages Demo:</strong> Data is stored in browser{' '}
+              <code className="font-mono">localStorage</code> and Java code is not compiled or executed remotely.
+            </span>
+            <a
+              href="https://github.com/sanjanaarathore/llm-code-eval-engine#quick-start-docker-compose"
+              target="_blank"
+              rel="noreferrer"
+              className="font-medium underline hover:opacity-80 whitespace-nowrap"
+            >
+              Run full stack with Docker →
+            </a>
+          </div>
+        )}
 
         <main className="flex-1 p-4 sm:p-6 max-w-[1600px] w-full mx-auto min-w-0">
           <Outlet />

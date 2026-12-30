@@ -3,7 +3,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { Code2, Eye, EyeOff, Loader2, ShieldCheck } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
-import { api, ApiError } from '@/lib/api';
+import { api, ApiError, IS_STATIC_DEMO } from '@/lib/api';
 import { Button } from '@/components/ui/Button';
 import { Input, Label } from '@/components/ui/Input';
 import { Card, CardContent } from '@/components/ui/Card';
@@ -123,7 +123,36 @@ export function LoginPage() {
               </Button>
             </form>
 
-            {status?.demoSeedEnabled && (
+            {IS_STATIC_DEMO && (
+              <div className="rounded-md border border-amber-500/35 bg-amber-500/10 p-3.5 text-xs text-amber-800 dark:text-amber-200 space-y-2.5">
+                <p className="font-semibold flex items-center gap-1.5">
+                  <ShieldCheck className="h-4 w-4 text-amber-600 dark:text-amber-400 shrink-0" />
+                  Static GitHub Pages Frontend Demo
+                </p>
+                <p className="leading-relaxed">
+                  GitHub Pages hosts only the static UI with browser <code className="font-mono">localStorage</code>{' '}
+                  — no live Spring Boot backend, PostgreSQL, or Docker <code className="font-mono">sandbox-worker</code>{' '}
+                  runs here. Try the full UI with 10 deterministic Java problem pairs, reviews, analytics, and JSONL downloads.
+                </p>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  className="w-full"
+                  disabled={submitting}
+                  onClick={() => {
+                    setSubmitting(true);
+                    void login('demo-visitor', 'static-demo')
+                      .then(() => navigate(from, { replace: true }))
+                      .finally(() => setSubmitting(false));
+                  }}
+                >
+                  Launch Interactive Demo
+                </Button>
+              </div>
+            )}
+
+            {!IS_STATIC_DEMO && status?.demoSeedEnabled && (
               <div className="rounded-md border border-borderSubtle bg-surfaceElevated/60 p-3 text-xs text-textSecondary space-y-1">
                 <p className="font-medium text-textPrimary flex items-center gap-1.5">
                   <ShieldCheck className="h-3.5 w-3.5 text-amber-400" />

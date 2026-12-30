@@ -1,4 +1,4 @@
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { BrowserRouter, HashRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ThemeProvider } from '@/lib/theme';
 import { AuthProvider } from '@/context/AuthContext';
@@ -32,13 +32,16 @@ const queryClient = new QueryClient({
   },
 });
 
+const IS_STATIC_DEMO = import.meta.env.VITE_STATIC_DEMO === 'true';
+
 export function App() {
+  const Router = IS_STATIC_DEMO ? HashRouter : BrowserRouter;
   return (
     <QueryClientProvider client={queryClient}>
       <ThemeProvider>
         <ToastProvider>
           <AuthProvider>
-            <BrowserRouter>
+            <Router>
               <Routes>
                 <Route path="/login" element={<LoginPage />} />
                 <Route path="/register" element={<RegisterPage />} />
@@ -60,7 +63,7 @@ export function App() {
                 </Route>
                 <Route path="*" element={<Navigate to="/" replace />} />
               </Routes>
-            </BrowserRouter>
+            </Router>
           </AuthProvider>
         </ToastProvider>
       </ThemeProvider>

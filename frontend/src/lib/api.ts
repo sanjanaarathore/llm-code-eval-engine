@@ -14,7 +14,10 @@ import type {
   UserProfile,
 } from './types';
 
+import { staticDemoApi } from './staticDemoApi';
+
 const API_BASE = (import.meta.env.VITE_API_BASE_URL as string | undefined)?.replace(/\/$/, '') ?? '';
+export const IS_STATIC_DEMO = import.meta.env.VITE_STATIC_DEMO === 'true';
 
 export class ApiError extends Error {
   readonly status: number;
@@ -209,7 +212,7 @@ function toQueryString(params: Record<string, string | number | boolean | undefi
   return s ? `?${s}` : '';
 }
 
-export const api = {
+const httpApi = {
   // Auth
   csrf: () => ensureCsrfToken(),
   me: (signal?: AbortSignal) =>
@@ -340,3 +343,5 @@ export const api = {
     return { filename, content };
   },
 };
+
+export const api: typeof httpApi = IS_STATIC_DEMO ? (staticDemoApi as unknown as typeof httpApi) : httpApi;
