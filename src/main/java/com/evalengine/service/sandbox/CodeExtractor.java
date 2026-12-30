@@ -13,6 +13,9 @@ public class CodeExtractor {
 
     /** Returns the first Java fence, the first unlabeled fence, or the trimmed input in that order. */
     public String extract(String rawOutput) {
+        if (rawOutput == null || rawOutput.isBlank()) {
+            return "";
+        }
         var matcher = FENCED_BLOCK.matcher(rawOutput);
         String firstUnlabeledBlock = null;
         while (matcher.find()) {
