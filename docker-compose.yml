@@ -73,6 +73,11 @@ services:
       EVAL_LLM_MODEL_A: ${EVAL_LLM_MODEL_A:-demo-fast}
       EVAL_LLM_MODEL_B: ${EVAL_LLM_MODEL_B:-demo-readable}
       EVAL_LLM_AVAILABLE_MODELS: ${EVAL_LLM_AVAILABLE_MODELS:-demo-fast,demo-readable}
+      EVAL_LLM_TIMEOUT_SECONDS: ${EVAL_LLM_TIMEOUT_SECONDS:-180}
+      EVAL_LLM_MAX_RETRIES: ${EVAL_LLM_MAX_RETRIES:-1}
+      EVAL_LLM_MAX_CONCURRENCY: ${EVAL_LLM_MAX_CONCURRENCY:-1}
+      EVAL_LLM_MAX_OUTPUT_TOKENS: ${EVAL_LLM_MAX_OUTPUT_TOKENS:-1536}
+      EVAL_LLM_COMPARISON_MODE: ${EVAL_LLM_COMPARISON_MODE:-strategy}
       EVAL_SANDBOX_MODE: worker
       EVAL_SANDBOX_WORKER_URL: http://sandbox-worker:8090
       EVAL_SANDBOX_WORKER_TOKEN: ${EVAL_SANDBOX_WORKER_TOKEN:-local-worker-token-change-in-prod}
@@ -82,14 +87,16 @@ services:
       EVAL_MAX_CONCURRENCY: ${EVAL_MAX_CONCURRENCY:-4}
       EVAL_CORS_ALLOWED_ORIGINS: ${EVAL_CORS_ALLOWED_ORIGINS:-http://localhost:8081,http://127.0.0.1:8081,http://localhost:5173}
       EVAL_COOKIE_SECURE: ${EVAL_COOKIE_SECURE:-false}
-      EVAL_SWAGGER_ENABLED: ${EVAL_SWAGGER_ENABLED:-true}
-      EVAL_DEMO_SEED_ENABLED: ${EVAL_DEMO_SEED_ENABLED:-true}
+      EVAL_SWAGGER_ENABLED: ${EVAL_SWAGGER_ENABLED:-false}
+      EVAL_DEMO_SEED_ENABLED: ${EVAL_DEMO_SEED_ENABLED:-false}
       EVAL_DEMO_USER_USERNAME: ${EVAL_DEMO_USER_USERNAME:-demo}
       EVAL_DEMO_USER_EMAIL: ${EVAL_DEMO_USER_EMAIL:-demo@example.local}
-      EVAL_DEMO_USER_PASSWORD: ${EVAL_DEMO_USER_PASSWORD:-DemoPass2026!}
+      EVAL_DEMO_USER_PASSWORD: ${EVAL_DEMO_USER_PASSWORD:-}
       EVAL_DEMO_REVIEWER_USERNAME: ${EVAL_DEMO_REVIEWER_USERNAME:-reviewer}
       EVAL_DEMO_REVIEWER_EMAIL: ${EVAL_DEMO_REVIEWER_EMAIL:-reviewer@example.local}
-      EVAL_DEMO_REVIEWER_PASSWORD: ${EVAL_DEMO_REVIEWER_PASSWORD:-ReviewerPass2026!}
+      EVAL_DEMO_REVIEWER_PASSWORD: ${EVAL_DEMO_REVIEWER_PASSWORD:-}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     cap_drop:
       - ALL
     security_opt:
@@ -132,8 +139,27 @@ services:
     networks:
       - app_net
 
+  # Optional private Ollama service when native Windows Ollama host networking is unavailable.
+  # Start with: docker compose --profile compose-ollama up -d
+  # Never publishes port 11434 to the host LAN or internet.
+  ollama:
+    image: ollama/ollama:latest
+    profiles: ["compose-ollama"]
+    restart: unless-stopped
+    volumes:
+      - ollama_data:/root/.ollama
+    healthcheck:
+      test: ["CMD-SHELL", "ollama list >/dev/null 2>&1 || exit 1"]
+      interval: 15s
+      timeout: 5s
+      start_period: 20s
+      retries: 5
+    networks:
+      - app_net
+
 volumes:
   postgres_data:
+  ollama_data:
 
 networks:
   app_net:

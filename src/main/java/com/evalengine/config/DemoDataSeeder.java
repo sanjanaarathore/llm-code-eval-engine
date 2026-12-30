@@ -62,12 +62,19 @@ public class DemoDataSeeder {
         if (demo == null || !demo.seedEnabled()) {
             return;
         }
+        // Strictly block synthetic users, evaluations, and reviews in real inference modes (OLLAMA and LIVE),
+        // even if EVAL_DEMO_SEED_ENABLED is accidentally turned on.
+        if (llmClient.executionMode() != com.evalengine.model.ExecutionMode.DEMO) {
+            log.info("Skipping demo data seeding because execution mode is {} (only allowed in DEMO mode).",
+                    llmClient.executionMode());
+            return;
+        }
         UserAccount demoUser = ensureAccount(demo.userUsername(), demo.userEmail(), "Demo Developer",
                 demo.userPassword(), UserRole.USER);
         UserAccount reviewerUser = ensureAccount(demo.reviewerUsername(), demo.reviewerEmail(), "Demo Reviewer",
                 demo.reviewerPassword(), UserRole.REVIEWER);
 
-        if (demoUser == null || tasks.count() > 0 || llmClient.executionMode().name().equals("LIVE")) {
+        if (demoUser == null || tasks.count() > 0) {
             return;
         }
 

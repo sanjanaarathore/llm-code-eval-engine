@@ -24,8 +24,23 @@ public record AppProperties(
             String availableModels,
             int maxRetries,
             long retryBaseDelayMs,
-            int timeoutSeconds
+            int timeoutSeconds,
+            int maxConcurrency,
+            int maxOutputTokens,
+            String comparisonMode
     ) {
+        public LlmProperties {
+            if (maxConcurrency <= 0) {
+                maxConcurrency = "ollama".equalsIgnoreCase(mode) ? 1 : 2;
+            }
+            if (maxOutputTokens <= 0) {
+                maxOutputTokens = 1536;
+            }
+            if (comparisonMode == null || comparisonMode.isBlank()) {
+                comparisonMode = "strategy";
+            }
+        }
+
         public List<String> parsedAvailableModels() {
             if (availableModels == null || availableModels.isBlank()) {
                 return List.of(modelA, modelB).stream().distinct().toList();
