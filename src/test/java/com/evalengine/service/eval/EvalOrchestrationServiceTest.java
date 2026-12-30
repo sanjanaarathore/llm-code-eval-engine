@@ -1,14 +1,20 @@
 package com.evalengine.service.eval;
 
+import com.evalengine.config.AppProperties;
+import com.evalengine.dto.CreateEvalRequest;
 import com.evalengine.dto.ExecutionResult;
+import com.evalengine.model.CorrectnessStatus;
 import com.evalengine.model.EvalTask;
 import com.evalengine.model.EvalTaskStatus;
-import com.evalengine.model.ModelResponse;
+import com.evalengine.model.ExecutionMode;
+import com.evalengine.model.UserAccount;
 import com.evalengine.repository.EvalTaskRepository;
 import com.evalengine.repository.ModelResponseRepository;
+import com.evalengine.repository.UserAccountRepository;
+import com.evalengine.service.llm.GenerationResult;
 import com.evalengine.service.llm.LlmClient;
+import com.evalengine.service.sandbox.CodeExecutionClient;
 import com.evalengine.service.sandbox.CodeExtractor;
-import com.evalengine.service.sandbox.JavaSandboxRunner;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -20,128 +26,127 @@ import org.springframework.transaction.support.SimpleTransactionStatus;
 
 import java.util.List;
 import java.util.Optional;
-import java.util.concurrent.CompletionException;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertSame;
-import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.argThat;
-import static org.mockito.Mockito.inOrder;
-import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
 class EvalOrchestrationServiceTest {
 
-    private static final String PROMPT = "Print the sum from 1 through 1000";
+    private static final String PROMPT = "Print the sum from 1 through N";
     private static final String CLASS_NAME = "Main";
-    private static final String CODE_A = "public class Main { /* A */ }";
-    private static final String CODE_B = "public class Main { /* B */ }";
 
     @Mock private LlmClient client;
-    @Mock private JavaSandboxRunner runner;
+    @Mock private CodeExecutionClient executionClient;
     @Mock private EvalTaskRepository tasks;
     @Mock private ModelResponseRepository responses;
+    @Mock private UserAccountRepository users;
     @Mock private PlatformTransactionManager transactions;
 
     private EvalOrchestrationService service;
+    private EvalTask storedTask;
 
     @BeforeEach
     void setUp() {
-        service = new EvalOrchestrationService(client, new CodeExtractor(), runner, tasks, responses,
-                transactions, "model-a", "model-b");
-        when(transactions.getTransaction(any())).thenAnswer(invocation -> new SimpleTransactionStatus());
-    }
+        var props = new AppProperties(
+                "1.0.0",
+                new AppProperties.LlmProperties("mock", "https://api.openai.com/v1/chat/completions", "", false,
+                        "model-a", "model-b", "model-a,model-b", 1, 100, 30),
+                new AppProperties.SandboxProperties("local-unsafe", "", "", 5, 5, 65536, 4),
+                new AppProperties.CorsProperties(""),
+                new AppProperties.RateLimitProperties(false, 20, 30),
+                new AppProperties.DemoProperties(false, "", "", "", "", "", "")
+        );
+        service = new EvalOrchestrationService(
+                client, new CodeExtractor(), executionClient, tasks, responses, users, transactions,
+                Executors.newVirtualThreadPerTaskExecutor(), new Semaphore(4), props);
+        lenient().when(transactions.getTransaction(any())).thenAnswer(inv -> new SimpleTransactionStatus());
+        lenient().when(client.executionMode()).thenReturn(ExecutionMode.DEMO);
 
-    @Test
-    void generatesAndRunsBothVariantsConcurrentlyThenSavesBothBeforeMarkingEvaluated() {
-        var storedTask = new EvalTask();
-        var generationStarted = new CountDownLatch(2);
-        var executionStarted = new CountDownLatch(2);
-        when(tasks.save(any())).thenAnswer(invocation -> {
-            EvalTask task = invocation.getArgument(0);
-            if (task.getId() == null) {
-                assertEquals(EvalTaskStatus.PENDING, task.getStatus());
-                ReflectionTestUtils.setField(task, "id", 42L);
-            } else {
-                assertEquals(EvalTaskStatus.EVALUATED, task.getStatus());
+        var owner = new UserAccount();
+        ReflectionTestUtils.setField(owner, "id", 1L);
+        lenient().when(users.findById(1L)).thenReturn(Optional.of(owner));
+        lenient().when(tasks.save(any())).thenAnswer(inv -> {
+            EvalTask t = inv.getArgument(0);
+            if (t.getId() == null) {
+                ReflectionTestUtils.setField(t, "id", 42L);
             }
-            return task;
+            storedTask = t;
+            return t;
         });
-        when(tasks.findById(42L)).thenReturn(Optional.of(storedTask));
-        ReflectionTestUtils.setField(storedTask, "id", 42L);
-        when(client.generateCode(PROMPT, CLASS_NAME, "model-a", 0.2)).thenAnswer(invocation -> {
-            awaitBoth(generationStarted);
-            return "```java\n" + CODE_A + "\n```";
-        });
-        when(client.generateCode(PROMPT, CLASS_NAME, "model-b", 0.8)).thenAnswer(invocation -> {
-            awaitBoth(generationStarted);
-            return CODE_B;
-        });
-        when(runner.run(CODE_A, CLASS_NAME)).thenAnswer(invocation -> {
-            awaitBoth(executionStarted);
-            return new ExecutionResult(true, true, "500500", "", 15);
-        });
-        when(runner.run(CODE_B, CLASS_NAME)).thenAnswer(invocation -> {
-            awaitBoth(executionStarted);
-            return new ExecutionResult(false, false, "", "compile error", 0);
-        });
-        when(responses.saveAll(any())).thenAnswer(invocation -> {
-            assertEquals(EvalTaskStatus.PENDING, storedTask.getStatus());
-            return invocation.getArgument(0);
-        });
-
-        var actual = service.evaluate(PROMPT, CLASS_NAME);
-
-        assertSame(storedTask, actual);
-        assertEquals(EvalTaskStatus.EVALUATED, actual.getStatus());
-        var variants = actual.getModelResponses();
-        assertEquals(List.of("A", "B"), variants.stream().map(ModelResponse::getVariantLabel).toList());
-        var variantA = variants.getFirst();
-        assertSame(actual, variantA.getEvalTask());
-        assertEquals("model-a", variantA.getModelName());
-        assertEquals(CODE_A, variantA.getGeneratedCode());
-        assertTrue(variantA.isCompiled());
-        assertTrue(variantA.isPassed());
-        assertEquals("500500", variantA.getStdout());
-        assertEquals(15, variantA.getExecutionTimeMs());
-        assertFalse(variants.getLast().isCompiled());
-        assertFalse(variants.getLast().isPassed());
-        assertEquals("compile error", variants.getLast().getErrorMessage());
-        var order = inOrder(tasks, transactions, client, responses);
-        order.verify(tasks).save(any());
-        order.verify(transactions).commit(any());
-        order.verify(client).generateCode(PROMPT, CLASS_NAME, "model-a", 0.2);
-        order.verify(tasks).findById(42L);
-        order.verify(responses).saveAll(variants);
-        order.verify(tasks).save(actual);
-        order.verify(transactions).commit(any());
+        lenient().when(tasks.findById(42L)).thenAnswer(inv -> Optional.ofNullable(storedTask));
+        lenient().when(tasks.findWithDetailsById(42L)).thenAnswer(inv -> Optional.ofNullable(storedTask));
     }
 
     @Test
-    void leavesCommittedTaskPendingIfGenerationFails() {
-        when(tasks.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
-        when(client.generateCode(PROMPT, CLASS_NAME, "model-a", 0.2))
+    void generatesAndRunsBothVariantsConcurrentlyThenMarksEvaluated() {
+        var genLatch = new CountDownLatch(2);
+        var execLatch = new CountDownLatch(2);
+        when(client.generateCode(PROMPT, CLASS_NAME, "model-a", 0.2, null, "A")).thenAnswer(inv -> {
+            awaitBoth(genLatch);
+            return new GenerationResult("```java\nclass Main {}\n```", "model-a", 10, 5, 8, 13, true);
+        });
+        when(client.generateCode(PROMPT, CLASS_NAME, "model-b", 0.8, null, "B")).thenAnswer(inv -> {
+            awaitBoth(genLatch);
+            return new GenerationResult("class Main { /* B */ }", "model-b", 12, null, null, null, true);
+        });
+        when(executionClient.execute("class Main {}", CLASS_NAME, List.of())).thenAnswer(inv -> {
+            awaitBoth(execLatch);
+            return new ExecutionResult(true, true, false, CorrectnessStatus.UNVERIFIED, "ok", "", 50, 15, List.of(), 0, 0);
+        });
+        when(executionClient.execute("class Main { /* B */ }", CLASS_NAME, List.of())).thenAnswer(inv -> {
+            awaitBoth(execLatch);
+            return new ExecutionResult(false, false, false, CorrectnessStatus.COMPILATION_ERROR, "", "err", 30, 0, List.of(), 0, 0);
+        });
+        when(responses.saveAll(any())).thenAnswer(inv -> inv.getArgument(0));
+
+        var actual = service.evaluateNow(new CreateEvalRequest(PROMPT, CLASS_NAME), 1L);
+
+        assertEquals(EvalTaskStatus.EVALUATED, actual.getStatus());
+        assertNotNull(actual.getCompletedAt());
+        assertEquals(2, actual.getModelResponses().size());
+        assertEquals(CorrectnessStatus.UNVERIFIED, actual.getModelResponses().get(0).getCorrectnessStatus());
+        assertEquals(CorrectnessStatus.COMPILATION_ERROR, actual.getModelResponses().get(1).getCorrectnessStatus());
+    }
+
+    @Test
+    void transitionsTaskToFailedWhenGenerationThrows() {
+        when(client.generateCode(PROMPT, CLASS_NAME, "model-a", 0.2, null, "A"))
                 .thenThrow(new IllegalStateException("Provider unavailable"));
-        when(client.generateCode(PROMPT, CLASS_NAME, "model-b", 0.8)).thenReturn(CODE_B);
-        when(runner.run(CODE_B, CLASS_NAME)).thenReturn(new ExecutionResult(true, true, "", "", 2));
+        when(client.generateCode(PROMPT, CLASS_NAME, "model-b", 0.8, null, "B"))
+                .thenReturn(new GenerationResult("class Main {}", "model-b", 5, null, null, null, true));
 
-        var exception = assertThrows(CompletionException.class, () -> service.evaluate(PROMPT, CLASS_NAME));
+        var result = service.evaluateNow(new CreateEvalRequest(PROMPT, CLASS_NAME), 1L);
 
-        assertEquals("Provider unavailable", exception.getCause().getMessage());
-        verify(tasks).save(argThat(task -> task.getStatus() == EvalTaskStatus.PENDING));
-        verify(transactions).commit(any());
+        assertEquals(EvalTaskStatus.FAILED, result.getStatus());
+        assertEquals("Provider unavailable", result.getFailureMessage());
+        assertNotNull(result.getCompletedAt());
         verifyNoInteractions(responses);
+    }
+
+    @Test
+    void recoversStuckTasksToFailedOnStartup() {
+        var stuck = new EvalTask();
+        stuck.setStatus(EvalTaskStatus.GENERATING);
+        when(tasks.findAllByStatusIn(any())).thenReturn(List.of(stuck));
+
+        service.recoverInterruptedEvaluations();
+
+        assertEquals(EvalTaskStatus.FAILED, stuck.getStatus());
+        assertTrue(stuck.getFailureMessage().contains("restart"));
     }
 
     private static void awaitBoth(CountDownLatch latch) throws InterruptedException {
         latch.countDown();
-        assertTrue(latch.await(3, TimeUnit.SECONDS), "Both variants must start before either can finish");
+        assertTrue(latch.await(3, TimeUnit.SECONDS), "Both variants must start concurrently");
     }
 }

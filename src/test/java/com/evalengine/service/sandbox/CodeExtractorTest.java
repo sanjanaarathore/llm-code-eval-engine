@@ -29,4 +29,10 @@ class CodeExtractorTest {
         assertEquals("class Main {}", extractor.extract(
                 "```\nexample\n```\n\n```JAVA\nclass Main {}\n```"));
     }
+
+    @Test
+    void handlesNullAndBlankSafely() {
+        assertEquals("", extractor.extract(null));
+        assertEquals("", extractor.extract("   \n  "));
+    }
 }
