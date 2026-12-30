@@ -7,15 +7,14 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
 import jakarta.persistence.OneToOne;
-import jakarta.validation.constraints.Max;
-import jakarta.validation.constraints.Min;
-import jakarta.validation.constraints.NotNull;
-import jakarta.validation.constraints.Pattern;
+import jakarta.persistence.Table;
 
 import java.time.Instant;
 
 @Entity
+@Table(name = "preference_review")
 public class PreferenceReview {
 
     @Id
@@ -26,72 +25,47 @@ public class PreferenceReview {
     @JoinColumn(name = "eval_task_id", nullable = false, unique = true)
     private EvalTask evalTask;
 
-    @NotNull
-    @Pattern(regexp = "A|B|TIE")
-    @Column(nullable = false, length = 3)
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "reviewer_id")
+    private UserAccount reviewer;
+
+    @Column(name = "preferred_variant", nullable = false, length = 3)
     private String preferredVariant;
 
-    @Min(1)
-    @Max(5)
-    @Column(nullable = false)
+    @Column(name = "readability_score", nullable = false)
     private int readabilityScore;
 
-    @Min(1)
-    @Max(5)
-    @Column(nullable = false)
+    @Column(name = "efficiency_score", nullable = false)
     private int efficiencyScore;
+
+    @Column(name = "correctness_score", nullable = false)
+    private int correctnessScore;
+
+    @Column(name = "maintainability_score", nullable = false)
+    private int maintainabilityScore;
 
     @Column(nullable = false, columnDefinition = "TEXT")
     private String rationale;
 
-    @Column(nullable = false, updatable = false)
+    @Column(name = "reviewed_at", nullable = false, updatable = false)
     private Instant reviewedAt = Instant.now();
 
-    public Long getId() {
-        return id;
-    }
-
-    public EvalTask getEvalTask() {
-        return evalTask;
-    }
-
-    public void setEvalTask(EvalTask evalTask) {
-        this.evalTask = evalTask;
-    }
-
-    public String getPreferredVariant() {
-        return preferredVariant;
-    }
-
-    public void setPreferredVariant(String preferredVariant) {
-        this.preferredVariant = preferredVariant;
-    }
-
-    public int getReadabilityScore() {
-        return readabilityScore;
-    }
-
-    public void setReadabilityScore(int readabilityScore) {
-        this.readabilityScore = readabilityScore;
-    }
-
-    public int getEfficiencyScore() {
-        return efficiencyScore;
-    }
-
-    public void setEfficiencyScore(int efficiencyScore) {
-        this.efficiencyScore = efficiencyScore;
-    }
-
-    public String getRationale() {
-        return rationale;
-    }
-
-    public void setRationale(String rationale) {
-        this.rationale = rationale;
-    }
-
-    public Instant getReviewedAt() {
-        return reviewedAt;
-    }
+    public Long getId() { return id; }
+    public EvalTask getEvalTask() { return evalTask; }
+    public void setEvalTask(EvalTask evalTask) { this.evalTask = evalTask; }
+    public UserAccount getReviewer() { return reviewer; }
+    public void setReviewer(UserAccount reviewer) { this.reviewer = reviewer; }
+    public String getPreferredVariant() { return preferredVariant; }
+    public void setPreferredVariant(String preferredVariant) { this.preferredVariant = preferredVariant; }
+    public int getReadabilityScore() { return readabilityScore; }
+    public void setReadabilityScore(int readabilityScore) { this.readabilityScore = readabilityScore; }
+    public int getEfficiencyScore() { return efficiencyScore; }
+    public void setEfficiencyScore(int efficiencyScore) { this.efficiencyScore = efficiencyScore; }
+    public int getCorrectnessScore() { return correctnessScore; }
+    public void setCorrectnessScore(int correctnessScore) { this.correctnessScore = correctnessScore; }
+    public int getMaintainabilityScore() { return maintainabilityScore; }
+    public void setMaintainabilityScore(int maintainabilityScore) { this.maintainabilityScore = maintainabilityScore; }
+    public String getRationale() { return rationale; }
+    public void setRationale(String rationale) { this.rationale = rationale; }
+    public Instant getReviewedAt() { return reviewedAt; }
 }
