@@ -522,14 +522,17 @@ public class {{CLASS}} {
   },
 ];
 
+function normalizePrompt(value: string): string {
+  return value.trim().replace(/\s+/g, ' ').toLowerCase();
+}
+
 export function matchStaticDemoProblem(prompt: string, problemId?: string): StaticDemoProblem | undefined {
   if (problemId) {
     const exact = STATIC_DEMO_PROBLEMS.find((p) => p.id === problemId);
     if (exact) return exact;
+    return undefined;
   }
-  const lower = prompt.toLowerCase();
-  return STATIC_DEMO_PROBLEMS.find((p) =>
-    lower.includes(p.title.toLowerCase().split(' ')[0]) ||
-    lower.includes(p.id.replace('-', ' '))
-  );
+  const normalized = normalizePrompt(prompt);
+  if (!normalized) return undefined;
+  return STATIC_DEMO_PROBLEMS.find((p) => normalizePrompt(p.prompt) === normalized);
 }

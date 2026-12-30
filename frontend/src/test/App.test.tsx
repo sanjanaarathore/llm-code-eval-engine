@@ -67,7 +67,7 @@ describe('LoginPage', () => {
     const user = userEvent.setup();
     renderWithProviders(<LoginPage />);
 
-    expect(await screen.findByText('LLM Code Eval Engine')).toBeInTheDocument();
+    expect(await screen.findByText('CodeBench AI')).toBeInTheDocument();
     expect(await screen.findByText('Demo Mode')).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: /sign in/i }));
@@ -139,6 +139,24 @@ describe('NewEvaluationPage', () => {
     expect(screen.getByLabelText('Java Public Class Name')).toHaveValue('SumIntegers');
     expect(screen.getByLabelText('Coding Problem Prompt')).toHaveValue('Sum 1..N');
     expect(screen.getByLabelText('Expected Output (stdout)')).toHaveValue('55');
+  });
+
+  it('clears stale catalog ID and warns on leftover sample tests when prompt changes', async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<NewEvaluationPage />);
+
+    const select = await screen.findByLabelText('Example Problem Catalog');
+    await waitFor(() => expect(screen.getByText(/Sum of Integers/)).toBeInTheDocument());
+
+    await user.selectOptions(select, 'sum-integers');
+    const promptInput = screen.getByLabelText('Coding Problem Prompt');
+    await user.clear(promptInput);
+    await user.type(promptInput, 'Compute GCD of two integers');
+
+    expect(select).toHaveValue('');
+    expect(await screen.findByText(/Catalog ID cleared because the prompt changed/i)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /Clear sample tests/i }));
+    expect(screen.queryByLabelText('Expected Output (stdout)')).not.toBeInTheDocument();
   });
 
   it('shows demo mode disclaimer honestly', async () => {

@@ -19,7 +19,8 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
-import { api } from '@/lib/api';
+import { api, IS_STATIC_DEMO } from '@/lib/api';
+import { RECORDED_LOCAL_RUNS } from '@/lib/recordedLocalRun';
 import { useTheme } from '@/lib/theme';
 import { formatDateTime, formatDuration, formatPercent } from '@/lib/utils';
 import { Button } from '@/components/ui/Button';
@@ -331,6 +332,59 @@ export function DashboardPage() {
           )}
         </CardContent>
       </Card>
+
+      {IS_STATIC_DEMO && RECORDED_LOCAL_RUNS.length > 0 && (
+        <Card>
+          <CardHeader>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <CardTitle className="flex items-center gap-2">
+                  Recorded Local Run
+                  <Badge variant="info">qwen2.5-coder:3b · Verified</Badge>
+                </CardTitle>
+                <CardDescription>
+                  Read-only replay of an actual local Ollama + isolated Docker sandbox-worker run (separate from interactive demo fixtures).
+                </CardDescription>
+              </div>
+              <span className="font-mono text-[11px] text-textMuted">
+                digest {RECORDED_LOCAL_RUNS[0].modelDigest} · {RECORDED_LOCAL_RUNS[0].recordedAt}
+              </span>
+            </div>
+          </CardHeader>
+          <CardContent className="space-y-4 text-xs">
+            <div className="space-y-1">
+              <p className="font-semibold text-textPrimary">{RECORDED_LOCAL_RUNS[0].problemTitle}</p>
+              <p className="text-textMuted">{RECORDED_LOCAL_RUNS[0].prompt}</p>
+              <p className="text-[11px] text-textMuted">
+                Hardware: {RECORDED_LOCAL_RUNS[0].hardware} · Mode: {RECORDED_LOCAL_RUNS[0].comparisonMode}
+              </p>
+            </div>
+            <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
+              {RECORDED_LOCAL_RUNS[0].variants.map((v) => (
+                <div key={v.label} className="rounded-md border border-borderSubtle bg-bg/50 p-3 space-y-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="font-medium text-textPrimary">
+                      Variant {v.label} · {v.strategy} ({v.templateVersion})
+                    </span>
+                    <Badge variant={v.status === 'PASSED' ? 'success' : 'danger'}>
+                      {v.status} ({v.passedCount}/{v.totalCount})
+                    </Badge>
+                  </div>
+                  <p className="text-[11px] text-textMuted font-mono">
+                    gen {v.genMs}ms · compile {v.compileMs}ms · exec {v.execMs}ms · {v.tokens} tokens
+                  </p>
+                  {v.errorSummary && (
+                    <p className="text-[11px] text-red-400">{v.errorSummary}</p>
+                  )}
+                  <pre className="max-h-56 overflow-auto rounded bg-surface p-2.5 font-mono text-[11px] text-textSecondary">
+                    {v.code}
+                  </pre>
+                </div>
+              ))}
+            </div>
+          </CardContent>
+        </Card>
+      )}
     </div>
   );
 }

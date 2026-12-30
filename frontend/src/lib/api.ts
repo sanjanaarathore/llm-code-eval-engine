@@ -8,30 +8,22 @@ import type {
   EvalPageResponse,
   EvalTaskResponse,
   ExportHistoryItem,
+  OllamaConnectionCheck,
   PreferenceReviewResponse,
+  ProviderProfile,
   SubmitReviewPayload,
   SystemStatusResponse,
+  TestCaseInput,
   UserProfile,
 } from './types';
 
 import { staticDemoApi } from './staticDemoApi';
+import { ApiError } from './errors';
+
+export { ApiError };
 
 const API_BASE = (import.meta.env.VITE_API_BASE_URL as string | undefined)?.replace(/\/$/, '') ?? '';
 export const IS_STATIC_DEMO = import.meta.env.VITE_STATIC_DEMO === 'true';
-
-export class ApiError extends Error {
-  readonly status: number;
-  readonly code?: string;
-  readonly fieldErrors: Record<string, string[]>;
-
-  constructor(payload: ApiErrorPayload) {
-    super(payload.message || payload.error || `HTTP ${payload.status}`);
-    this.name = 'ApiError';
-    this.status = payload.status;
-    this.code = payload.code;
-    this.fieldErrors = payload.fieldErrors ?? {};
-  }
-}
 
 type UnauthorizedListener = () => void;
 let unauthorizedListener: UnauthorizedListener | null = null;
@@ -193,6 +185,7 @@ export interface EvalQueryParams {
 
 export interface ExportFilterParams {
   format: 'sft' | 'dpo' | 'metadata';
+  tier?: 'strict' | 'research';
   excludeFailedPreferred?: boolean;
   includeTies?: boolean;
   mode?: string;
@@ -248,6 +241,17 @@ const httpApi = {
     request<SystemStatusResponse>('/api/v1/system/status', { signal, skipAuthCallback: true }),
   demoProblems: (signal?: AbortSignal) =>
     request<DemoProblemSummary[]>('/api/v1/system/demo-problems', { signal, skipAuthCallback: true }),
+  providers: (signal?: AbortSignal) =>
+    request<ProviderProfile[]>('/api/v1/system/providers', { signal }),
+  discoverOllama: () =>
+    request<OllamaConnectionCheck>('/api/v1/system/providers/ollama/discover', { method: 'POST' }),
+  testOllamaInference: () =>
+    request<OllamaConnectionCheck>('/api/v1/system/providers/ollama/test-inference', { method: 'POST' }),
+  proposeTests: (prompt: string, maxCases = 6) =>
+    request<TestCaseInput[]>('/api/v1/system/propose-tests', {
+      method: 'POST',
+      body: { prompt, maxCases },
+    }),
 
   // Evaluations
   createEval: (payload: CreateEvalPayload) =>
@@ -277,8 +281,14 @@ const httpApi = {
     ),
   cancelEval: (id: number) =>
     request<EvalTaskResponse>(`/api/v1/evals/${id}/cancel`, { method: 'POST' }),
-  retryEval: (id: number) =>
-    request<EvalTaskResponse>(`/api/v1/evals/${id}/retry`, { method: 'POST' }),
+  retryEval: (id: number, variant?: 'A' | 'B') =>
+    request<EvalTaskResponse>(`/api/v1/evals/${id}/retry${toQueryString({ variant })}`, { method: 'POST' }),
+  repairEval: (id: number, variant: 'A' | 'B') =>
+    request<unknown>(`/api/v1/evals/${id}/repair${toQueryString({ variant })}`, { method: 'POST' }),
+  triggerAiReview: (id: number) =>
+    request<unknown>(`/api/v1/evals/${id}/ai-review`, { method: 'POST' }),
+  getAiReviews: (id: number, signal?: AbortSignal) =>
+    request<unknown[]>(`/api/v1/evals/${id}/ai-review`, { signal }),
   deleteEval: (id: number) =>
     request<void>(`/api/v1/evals/${id}`, { method: 'DELETE' }),
 
@@ -300,6 +310,7 @@ const httpApi = {
     request<DatasetPreviewResponse>(
       `/api/v1/exports/preview${toQueryString({
         format: params.format,
+        tier: params.tier,
         excludeFailedPreferred: params.excludeFailedPreferred,
         includeTies: params.includeTies,
         mode: params.mode,
@@ -319,6 +330,7 @@ const httpApi = {
           ? '/api/export/sft.jsonl'
           : '/api/export/metadata.jsonl';
     const qs = toQueryString({
+      tier: params.tier,
       excludeFailedPreferred: params.excludeFailedPreferred,
       includeTies: params.includeTies,
       mode: params.mode,

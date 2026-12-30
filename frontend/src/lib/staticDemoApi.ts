@@ -15,11 +15,14 @@ import type {
   UserProfile,
 } from './types';
 import { STATIC_DEMO_PROBLEMS, matchStaticDemoProblem, type StaticDemoProblem } from './demoProblems';
+import { ApiError } from './errors';
 
-const STORAGE_KEY = 'evalengine-static-demo-state-v1';
-const USER_KEY = 'evalengine-static-demo-user-v1';
+const STORAGE_KEY = 'codebench-static-preview-state-v2';
+const LEGACY_STORAGE_KEY = 'evalengine-static-demo-state-v1';
+const USER_KEY = 'codebench-static-preview-user-v2';
 
 interface StaticState {
+  schemaVersion: 2;
   nextTaskId: number;
   nextExportId: number;
   tasks: EvalTaskResponse[];
@@ -30,10 +33,11 @@ function makeError(status: number, message: string, fieldErrors: Record<string, 
   const payload: ApiErrorPayload = {
     status,
     error: status === 404 ? 'Not Found' : status === 409 ? 'Conflict' : 'Bad Request',
+    code: status === 400 ? 'UNSUPPORTED_PREVIEW_PROMPT' : undefined,
     message,
     fieldErrors,
   };
-  return Object.assign(new Error(message), { name: 'ApiError', ...payload });
+  return new ApiError(payload);
 }
 
 function buildDemoResponse(
@@ -43,29 +47,28 @@ function buildDemoResponse(
   variantLabel: 'A' | 'B',
   modelName: string,
   temperature: number,
-  createdAt: string,
+  _createdAt: string,
   customTests?: Array<{ name?: string; stdin: string; expectedOutput: string }>
 ): ModelResponseDto {
   const code = (variantLabel === 'A' ? problem.templateA : problem.templateB).replaceAll('{{CLASS}}', className);
   const tests = customTests ?? problem.defaultTestCases;
-  // Clearly labeled static fixture outcomes (no browser-side javac execution).
-  const isCustom = customTests && customTests.length > 0 && customTests !== problem.defaultTestCases;
+  // Static browser preview NEVER runs javac or java — always report NOT_RUN honestly regardless of test edits.
   return {
     id: taskId * 10 + (variantLabel === 'A' ? 1 : 2),
     variantLabel,
     modelName,
     temperature,
     generatedCode: code,
-    compiled: !isCustom,
-    executionSucceeded: !isCustom,
+    compiled: false,
+    executionSucceeded: false,
     passed: false,
-    correctnessStatus: 'UNVERIFIED',
-    stdout: problem.sampleStdout,
+    correctnessStatus: 'NOT_RUN',
+    stdout: '',
     errorMessage:
-      'Static GitHub Pages demo: no backend sandbox-worker is attached, so Java compilation/execution is not run in the browser. Run `docker compose up --build` locally to execute real test cases in the isolated worker.',
+      'Not run in preview: GitHub Pages hosts only the static browser UI with no backend sandbox worker. Run CodeBench AI locally with Docker Compose to compile and execute real tests.',
     compilationTimeMs: 0,
     executionTimeMs: 0,
-    generationLatencyMs: 1,
+    generationLatencyMs: 0,
     promptTokens: null,
     completionTokens: null,
     totalTokens: null,
@@ -80,8 +83,8 @@ function buildDemoResponse(
       expectedOutput: tc.expectedOutput,
       actualOutput: '',
       passed: false,
-      status: 'UNVERIFIED',
-      errorMessage: `Static preview only (${createdAt.slice(0, 10)}). Start the Docker stack for real javac execution.`,
+      status: 'NOT_RUN',
+      errorMessage: 'Not run in preview. Start the local Docker stack for isolated javac/java execution.',
       executionTimeMs: 0,
     })),
   };
@@ -148,6 +151,7 @@ function buildSeedState(): StaticState {
   };
 
   return {
+    schemaVersion: 2,
     nextTaskId: 5,
     nextExportId: 1,
     tasks: [
@@ -181,16 +185,80 @@ function buildSeedState(): StaticState {
   };
 }
 
+function sanitizeLegacyTask(task: EvalTaskResponse): EvalTaskResponse {
+  return {
+    ...task,
+    modelResponses: (task.modelResponses ?? []).map((r) => ({
+      ...r,
+      compiled: false,
+      executionSucceeded: false,
+      passed: false,
+      correctnessStatus: 'NOT_RUN',
+      stdout: '',
+      generationLatencyMs: 0,
+      passedTestCount: 0,
+      errorMessage:
+        'Not run in preview: GitHub Pages hosts only the static browser UI with no backend sandbox worker.',
+      testResults: (r.testResults ?? []).map((tc) => ({
+        ...tc,
+        actualOutput: '',
+        passed: false,
+        status: 'NOT_RUN',
+        executionTimeMs: 0,
+        errorMessage: 'Not run in preview.',
+      })),
+    })),
+  };
+}
+
 function loadState(): StaticState {
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);
-    if (raw) return JSON.parse(raw) as StaticState;
+    if (raw) {
+      const parsed = JSON.parse(raw) as Partial<StaticState>;
+      if (parsed && Array.isArray(parsed.tasks) && parsed.schemaVersion === 2) {
+        return {
+          schemaVersion: 2,
+          nextTaskId: typeof parsed.nextTaskId === 'number' ? parsed.nextTaskId : parsed.tasks.length + 1,
+          nextExportId: typeof parsed.nextExportId === 'number' ? parsed.nextExportId : 1,
+          tasks: parsed.tasks.map(sanitizeLegacyTask),
+          exports: Array.isArray(parsed.exports) ? parsed.exports : [],
+        };
+      }
+    }
+    // Migrate legacy v1 state defensively so old compiled flags never leak into UI.
+    const legacyRaw = window.localStorage.getItem(LEGACY_STORAGE_KEY);
+    if (legacyRaw) {
+      const legacy = JSON.parse(legacyRaw) as Partial<StaticState>;
+      if (legacy && Array.isArray(legacy.tasks)) {
+        const migrated: StaticState = {
+          schemaVersion: 2,
+          nextTaskId: typeof legacy.nextTaskId === 'number' ? legacy.nextTaskId : legacy.tasks.length + 1,
+          nextExportId: typeof legacy.nextExportId === 'number' ? legacy.nextExportId : 1,
+          tasks: legacy.tasks.map(sanitizeLegacyTask),
+          exports: Array.isArray(legacy.exports) ? legacy.exports : [],
+        };
+        saveState(migrated);
+        window.localStorage.removeItem(LEGACY_STORAGE_KEY);
+        return migrated;
+      }
+    }
   } catch {
-    // Fallback to clean seed state.
+    // Fallback to clean seed state if localStorage is corrupted.
   }
   const seed = buildSeedState();
   saveState(seed);
   return seed;
+}
+
+export function resetStaticPreviewState(): void {
+  try {
+    window.localStorage.removeItem(STORAGE_KEY);
+    window.localStorage.removeItem(LEGACY_STORAGE_KEY);
+  } catch {
+    // Ignore storage errors.
+  }
+  saveState(buildSeedState());
 }
 
 function saveState(state: StaticState) {
@@ -374,7 +442,7 @@ function buildDashboard(tasks: EvalTaskResponse[]): DashboardSummary {
       ties: s.ties,
       winRate: s.wins + s.losses > 0 ? (s.wins * 100) / (s.wins + s.losses) : 0,
       avgExecutionTimeMs: 0,
-      avgGenerationLatencyMs: 1,
+      avgGenerationLatencyMs: 0,
     })),
   };
 }
@@ -419,12 +487,66 @@ export const staticDemoApi = {
   }),
   demoProblems: async (): Promise<DemoProblemSummary[]> =>
     STATIC_DEMO_PROBLEMS.map(({ templateA: _a, templateB: _b, sampleStdout: _s, ...summary }) => summary),
+  providers: async () => [
+    {
+      id: 'demo-catalog',
+      displayName: 'Static Browser Preview',
+      protocol: 'browser-fixture',
+      endpoint: 'localStorage',
+      enabled: true,
+      verified: true,
+      local: true,
+      requiresApiKey: false,
+      allowedModels: ['demo-fast', 'demo-readable'],
+      notes: 'GitHub Pages static preview only — no LLM calls or code execution run here.',
+      docsUrl: 'https://github.com/sanjanaarathore/llm-code-eval-engine',
+    },
+  ],
+  discoverOllama: async () => ({
+    providerId: 'static-preview',
+    serviceReachable: false,
+    modelInstalled: false,
+    inferenceSucceeded: false,
+    targetModel: 'qwen2.5-coder:3b',
+    message: 'Static browser preview cannot reach local Ollama. Run CodeBench AI locally with .\\scripts\\start-local-ai.ps1.',
+    modelDigest: null,
+    latencyMs: null,
+    checkedAt: new Date().toISOString(),
+    discoveredModels: [],
+  }),
+  testOllamaInference: async () => ({
+    providerId: 'static-preview',
+    serviceReachable: false,
+    modelInstalled: false,
+    inferenceSucceeded: false,
+    targetModel: 'qwen2.5-coder:3b',
+    message: 'Static browser preview cannot execute inference.',
+    modelDigest: null,
+    latencyMs: null,
+    checkedAt: new Date().toISOString(),
+    discoveredModels: [],
+  }),
+  proposeTests: async () => {
+    throw makeError(400, 'AI test proposal requires local Ollama (qwen2.5-coder:3b) or a configured live backend.');
+  },
+  repairEval: async () => {
+    throw makeError(400, 'Automated repair requires local Ollama or a configured live backend.');
+  },
+  triggerAiReview: async () => {
+    throw makeError(400, 'AI reviewer requires local Ollama or a configured live backend.');
+  },
+  getAiReviews: async () => [],
   createEval: async (payload: CreateEvalPayload): Promise<EvalTaskResponse> => {
     const matched = matchStaticDemoProblem(payload.prompt, payload.problemId);
     if (!matched) {
-      throw makeError(400, 'Select one of the 10 curated demo problems in static GitHub Pages mode, or run the full Docker backend for live LLM prompts.', {
-        prompt: ['Static demo supports the 10 built-in problems.'],
-      });
+      const titles = STATIC_DEMO_PROBLEMS.map((p) => p.title).join(', ');
+      throw makeError(
+        400,
+        `Static preview only includes the 10 curated catalog problems (${titles}). Select an exact catalog problem above without altering its prompt, or run CodeBench AI locally with Ollama (qwen2.5-coder:3b) for custom prompts.`,
+        {
+          prompt: ['Unsupported custom prompt in static browser preview.'],
+        }
+      );
     }
     const state = loadState();
     const id = state.nextTaskId++;

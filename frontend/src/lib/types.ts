@@ -6,6 +6,7 @@ export type EvalTaskStatus =
   | 'COMPILING'
   | 'EXECUTING'
   | 'EVALUATED'
+  | 'PARTIAL'
   | 'REVIEWED'
   | 'FAILED'
   | 'CANCELLED';
@@ -16,13 +17,15 @@ export type CorrectnessStatus =
   | 'PASSED'
   | 'WRONG_ANSWER'
   | 'UNVERIFIED'
+  | 'NOT_RUN'
+  | 'EXTRACTION_FAILED'
   | 'COMPILATION_ERROR'
   | 'RUNTIME_ERROR'
   | 'TIME_LIMIT_EXCEEDED'
   | 'OUTPUT_LIMIT_EXCEEDED'
   | 'EXECUTION_UNAVAILABLE';
 
-export type PreferredVariant = 'A' | 'B' | 'TIE';
+export type PreferredVariant = 'A' | 'B' | 'TIE' | 'ABSTAIN';
 
 export interface UserProfile {
   id: number;
@@ -87,6 +90,18 @@ export interface ModelResponseDto {
   totalTestCount: number;
   demoMode: boolean;
   testResults: TestCaseResultView[];
+  providerId?: string | null;
+  returnedModel?: string | null;
+  modelDigest?: string | null;
+  strategyLabel?: string | null;
+  promptTemplateVersion?: string | null;
+  requestId?: string | null;
+  finishReason?: string | null;
+  isDuplicate?: boolean;
+  candidateStatus?: string | null;
+  executionState?: string | null;
+  attemptNumber?: number;
+  repairAttempt?: number;
 }
 
 export interface PreferenceReviewResponse {
@@ -99,6 +114,9 @@ export interface PreferenceReviewResponse {
   rationale: string;
   reviewerUsername: string | null;
   reviewedAt: string;
+  blind?: boolean;
+  presentedOrderSwapped?: boolean;
+  authorReview?: boolean;
 }
 
 export interface EvalTaskResponse {
@@ -122,6 +140,16 @@ export interface EvalTaskResponse {
   testCases: TestCaseView[];
   modelResponses: ModelResponseDto[];
   review: PreferenceReviewResponse | null;
+  language?: string;
+  comparisonMode?: string;
+  providerA?: string;
+  providerB?: string;
+  blindReviewEnabled?: boolean;
+  blindActive?: boolean;
+  strategyComparisonExcluded?: boolean;
+  duplicateDetected?: boolean;
+  aiReviewEnabled?: boolean;
+  repairEnabled?: boolean;
 }
 
 export interface EvalPageResponse {
@@ -141,6 +169,11 @@ export interface CreateEvalPayload {
   temperatureA?: number;
   temperatureB?: number;
   testCases?: TestCaseInput[];
+  language?: string;
+  comparisonMode?: 'strategy' | 'model' | 'demo';
+  blindReviewEnabled?: boolean;
+  aiReviewEnabled?: boolean;
+  repairEnabled?: boolean;
 }
 
 export interface SubmitReviewPayload {
@@ -150,6 +183,34 @@ export interface SubmitReviewPayload {
   correctnessScore: number;
   maintainabilityScore: number;
   rationale: string;
+  presentedBlind?: boolean;
+}
+
+export interface ProviderProfile {
+  id: string;
+  displayName: string;
+  protocol: string;
+  endpoint: string;
+  enabled: boolean;
+  verified: boolean;
+  local: boolean;
+  requiresApiKey: boolean;
+  allowedModels: string[];
+  notes: string;
+  docsUrl: string;
+}
+
+export interface OllamaConnectionCheck {
+  providerId: string;
+  serviceReachable: boolean;
+  modelInstalled: boolean;
+  inferenceSucceeded: boolean;
+  targetModel: string;
+  message: string;
+  modelDigest: string | null;
+  latencyMs: number | null;
+  checkedAt: string;
+  discoveredModels: Array<{ name: string; digest: string | null; sizeBytes: number | null }>;
 }
 
 export interface DemoProblemSummary {
@@ -180,6 +241,14 @@ export interface SystemStatusResponse {
   execTimeoutSeconds: number;
   appVersion: string;
   outputComparisonPolicy: string;
+  comparisonMode?: string;
+  llmMaxConcurrency?: number;
+  llmMaxOutputTokens?: number;
+  llmTimeoutSeconds?: number;
+  activeProviderId?: string;
+  ollamaReachable?: boolean;
+  ollamaModelInstalled?: boolean;
+  ollamaInferenceVerified?: boolean;
 }
 
 export interface ModelStatsItem {
@@ -264,8 +333,13 @@ export interface DatasetValidationReport {
   totalRecords: number;
   excludedTies: number;
   excludedIncomplete: number;
+  excludedDuplicates?: number;
+  excludedDemo?: number;
+  excludedUnverified?: number;
   failedPreferredCount: number;
   invalidJsonLines: number;
+  manifestSha256?: string | null;
+  exportTier?: string;
   warnings: string[];
 }
 
