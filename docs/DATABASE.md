@@ -132,3 +132,13 @@ erDiagram
 - `idx_preference_review_reviewed_at`, `idx_preference_review_variant` — supports preference distribution and trend queries (exports iterate deterministically by `id ASC`).
 - `idx_dataset_exports_user_created` & `idx_dataset_exports_created_desc` — supports export audit history queries.
 - `V3__hardening_and_indexes.sql` adds `CHECK` constraints for `attempt_count >= 1`, temperature bounds `[0.0, 2.0]`, export count non-negativity, export format allowlist, and theme allowlist.
+- `V4__codebench_platform.sql` preserves all V1–V3 rows and adds:
+  - `eval_task`: `language`, `comparison_mode` (`strategy` | `model` | `demo`), `provider_a`, `provider_b`, `suite_version`, `problem_family`, `blind_review_enabled`, `blind_order_swapped`, `strategy_comparison_excluded`, `duplicate_detected`, `ai_review_enabled`, `repair_enabled`, `git_commit`, `hardware_info`, plus `PARTIAL` status.
+  - `eval_test_cases`: `category`, `visibility` (`VISIBLE` | `HIDDEN` | `HOLDOUT`), `source` (`USER` | `CATALOG` | `IMPORTED` | `AI_PROPOSAL`), `verified`, `comparison_mode` (`EXACT` | `NORMALIZED` | `NUMERIC_TOLERANCE`), `numeric_tolerance`.
+  - `model_response`: `provider_id`, `returned_model`, `model_digest`, `strategy_label`, `prompt_template_version`, `request_id`, `finish_reason`, `raw_response`, `normalized_code_hash`, `is_duplicate`, `candidate_status`, `execution_state`, `attempt_number`, `repair_attempt`, `measured_memory_bytes`, `memory_measurement_method`, `cold_start`, plus `NOT_RUN` & `EXTRACTION_FAILED` correctness statuses.
+  - `candidate_attempts`: immutable generation/retry/repair attempt history.
+  - `static_analysis_results`: defensive scan findings and explicit `UNAVAILABLE`/`FAILED` scan status rows.
+  - `ai_reviews`: optional AI judge assessments (separate from deterministic tests and human reviews).
+  - `preference_review`: widened `preferred_variant` (`A`, `B`, `TIE`, `ABSTAIN`), unique `(eval_task_id, reviewer_id)`, `is_blind`, `presented_order_swapped`, `is_author_review`, `scores_a_json`, `scores_b_json`.
+  - `benchmark_runs` & `benchmark_samples`: multi-model (`>2`) and multi-sample (`pass@k`) benchmark storage.
+  - `dataset_exports`: `export_tier` (`strict` | `research`), `manifest_sha256`, `dataset_version`.

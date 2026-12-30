@@ -16,13 +16,24 @@ All mutating requests (`POST`, `PUT`, `PATCH`, `DELETE`) require a valid CSRF to
 | `GET` | `/api/v1/auth/me` | Auth | Returns current user profile & preferences. |
 | `PUT` | `/api/v1/auth/preferences` | Auth | Updates display name, theme, default models/temperatures. |
 
-## System
+## System & Providers
 
 | Method | Path | Auth | Description |
 |---|---|---|---|
-| `GET` | `/api/v1/system/status` | Public | Non-sensitive runtime mode, sandbox health, DB type, models, timeouts, version. |
+| `GET` | `/api/v1/system/status` | Public | Non-sensitive runtime mode, sandbox health, DB type, models, timeouts, active provider, Ollama verification flags, version. |
 | `GET` | `/api/v1/system/demo-problems` | Public | Returns the 10 curated offline demonstration problems and starter test cases. |
+| `GET` | `/api/v1/system/providers` | Auth | Returns the server-controlled provider registry (disabled/unverified cloud profiles clearly flagged). |
+| `POST` | `/api/v1/system/providers/ollama/discover` | Auth | Discovers installed local Ollama tags via `/api/tags` without executing inference. |
+| `POST` | `/api/v1/system/providers/ollama/test-inference` | Auth | Executes a tiny local-only readiness prompt against the configured Ollama model. |
+| `POST` | `/api/v1/system/propose-tests` | Auth | Asks local Ollama / configured LLM to propose edge-case inputs (`source=AI_PROPOSAL`, `verified=false`). |
 | `GET` | `/actuator/health/readiness` | Public | Container readiness probe (no internal details). |
+
+## Benchmarks
+
+| Method | Path | Auth | Description |
+|---|---|---|---|
+| `GET` | `/api/v1/benchmarks/suites` | Auth | Returns versioned 50-problem suite (`codebench-java-core` `v1.0.0`) with 3/10/50 presets. |
+| `GET` | `/api/v1/benchmarks/pass-at-k?n=&c=&k=` | Auth | Computes exact unbiased `pass@k = 1 - C(n-c,k)/C(n,k)` for `n >= k`. |
 
 ## Evaluations
 
@@ -34,14 +45,18 @@ All mutating requests (`POST`, `PUT`, `PATCH`, `DELETE`) require a valid CSRF to
 | `GET` | `/api/v1/evals` | `200` | Paginated search with `search`, `status`, `model`, `reviewStatus`, `mode`, `from`, `to`, `sort`, `page`, `size`. |
 | `GET` | `/api/v1/evals/next-pending` | `200` / `204` | Returns next `EVALUATED` task awaiting review, or `204 No Content` when the queue is empty. |
 | `POST` | `/api/v1/evals/{id}/cancel` | `200` | Cancels an in-flight evaluation (owner or `ADMIN`). |
-| `POST` | `/api/v1/evals/{id}/retry` | `202` | Re-queues a `FAILED` or `CANCELLED` evaluation (owner or `ADMIN`, rate-limited). |
+| `POST` | `/api/v1/evals/{id}/retry` | `202` | Re-queues a `FAILED`, `PARTIAL`, or `CANCELLED` evaluation (optional `?variant=A|B` retries only the failed sibling without regenerating the other). |
+| `POST` | `/api/v1/evals/{id}/repair?variant=A|B` | `200` | Opt-in controlled repair (max 2 attempts, visible diagnostics only; holdout evaluated separately). |
+| `GET` | `/api/v1/evals/{id}/attempts` | `200` | Returns immutable `candidate_attempts` history (hidden during active blind review). |
+| `POST` | `/api/v1/evals/{id}/ai-review` | `200` | Triggers optional AI judge (anonymized code, strict JSON schema, self-eval warning, kept separate from human reviews). |
+| `GET` | `/api/v1/evals/{id}/ai-review` | `200` | Returns AI judge reviews (redacted while blind human review is active). |
 | `DELETE` | `/api/v1/evals/{id}` | `204` | Deletes a non-active evaluation (owner or `ADMIN` only; active tasks return `409`). |
 
 ## Human Reviews
 
 | Method | Path | Status | Description |
 |---|---|---|---|
-| `POST` | `/api/evals/{id}/review` | `201` | Submits preference (`A`, `B`, `TIE`), 1–5 scores (`readabilityScore`, `efficiencyScore`, `correctnessScore`, `maintainabilityScore`), and `rationale`. Returns `409` on duplicate or non-evaluated tasks. |
+| `POST` | `/api/evals/{id}/review` | `201` | Submits preference (`A`, `B`, `TIE`, `ABSTAIN`), 1–5 scores, and `rationale`. Automatically un-swaps votes when `presentedBlind=true`. Returns `409` on duplicate `(task, reviewer)`. |
 
 ## Analytics
 
@@ -60,7 +75,7 @@ All mutating requests (`POST`, `PUT`, `PATCH`, `DELETE`) require a valid CSRF to
 | `GET` | `/api/v1/exports/preview` | Returns up to 25 preview lines, total count, and validation warnings. |
 | `GET` | `/api/v1/exports/history` | Lists recent downloads performed in the caller's scope. |
 
-Query parameters supported on export & preview endpoints: `excludeFailedPreferred`, `mode`, `model`, `from`, `to` (plus `includeTies` for `metadata`).
+Query parameters supported on export & preview endpoints: `tier` (`strict` | `research`), `excludeFailedPreferred`, `mode`, `model`, `from`, `to` (plus `includeTies` for `metadata`). `strict` excludes demo, unverified, tie/abstention, and duplicate pairs and computes a SHA-256 manifest checksum.
 
 ## Standard Error Format
 

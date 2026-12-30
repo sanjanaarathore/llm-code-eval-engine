@@ -9,6 +9,19 @@ This document tracks every finding identified in the baseline repository and dur
 
 ---
 
+## CodeBench AI Platform Upgrade Findings (`feat/qwen-evaluation-platform`, 2026-12-30)
+
+| ID | Severity | Affected Component | Finding | Resolution | Status |
+|---|---|---|---|---|---|
+| CB-01 | Critical | `DemoDataSeeder.java` | Checked only `!executionMode.equals("LIVE")`, allowing demo accounts/evaluations/reviews to be seeded in `OLLAMA` mode if `EVAL_DEMO_SEED_ENABLED=true`. | Restricted seeding strictly to `ExecutionMode.DEMO`; blocked both accounts and evaluations in `OLLAMA` and `LIVE`. | Resolved (`CodeBenchRegressionTest`, verified `0` rows in `evalengine_ollama`) |
+| CB-02 | High | `staticDemoApi.ts`, `demoProblems.ts`, `NewEvaluationPage.tsx` | Loose keyword matching returned Sum of Integers for edited prompts (e.g., GCD), and `compiled: !isCustom` flipped compilation status when editing tests with zero execution. | Removed loose keyword matching, cleared stale `problemId` + warned on leftover sample tests, introduced explicit `NOT_RUN` state, unified `ApiError`, safe `v1`→`v2` `localStorage` migration + reset. | Resolved (`StaticPreviewRegression.test.tsx`, `App.test.tsx`) |
+| CB-03 | High | `OpenAiCompatibleLlmClient.java`, `docker-compose.yml` | Plain HTTP allowed broadly in `OLLAMA` mode; Compose omitted LLM timeout/retries/concurrency/max-output-tokens env mappings. | Restricted plain HTTP strictly to approved local Ollama hosts (`localhost`, `127.0.0.1`, `::1`, `host.docker.internal`, `ollama`); mapped all LLM limits in Compose; disabled blind retries on chargeable cloud timeouts. | Resolved (`CodeBenchRegressionTest`, verified live container env) |
+| CB-04 | High | `EvalOrchestrationService.java`, `V4__codebench_platform.sql` | Both variants waited jointly with no `PARTIAL` state or single-variant retry; no immutable attempt history; extraction failures fed into `javac`. | Added sequential laptop-safe generation, per-candidate persistence (`PARTIAL` + Retry A/B only), immutable `candidate_attempts`, `EXTRACTION_FAILED` separation, `DuplicateDetector`, server-randomized blind review un-swapping, and `V4` migration. | Resolved (`EvalOrchestrationServiceTest`, PG16 V1–V4 test, live Qwen run) |
+| CB-05 | Medium | `AnalyticsService.java`, `JsonlExportService.java` | Analytics capped queries at 1,000 rows in memory and mixed strategy comparisons into win rates; exports lacked strict tier and manifest checksum. | Paginated analytics in 500-row DB batches, excluded `strategyComparisonExcluded` from cross-model win rates, added `strict` vs `research` export tiers, SHA-256 manifests, and grouped splits. | Resolved (live SHA-256 manifest match) |
+| CB-06 | Medium | `scanners/java/`, `StaticAnalysisService.java` | Defensive Java static analysis container not yet wired to runtime. | Added pinned blueprint (`SpotBugs+FindSecBugs`, `PMD`, `Checkstyle`, `Semgrep`) and persisted explicit `UNAVAILABLE` scan statuses (never "zero issues"). | Documented / Blueprint Ready |
+
+---
+
 ## Baseline Inventory
 
 - **Backend:** Spring Boot 3.5.16, Java 21, Maven (`pom.xml`), 16 main classes, 9 DTOs, 3 repositories, 4 JPA entities, 7 test classes (`21` baseline tests passing).
